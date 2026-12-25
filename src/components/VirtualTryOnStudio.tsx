@@ -1,0 +1,820 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, Download, RotateCcw, ShoppingBag, Sparkles, Upload, VideoOff } from 'lucide-react';
+import { BLOUSE_SWATCHES, DRAPE_STYLES, type DrapeStyleId } from '../data/catalog';
+import { formatINR, type Sari, type StylistAdvice } from '../types';
+import { SariImage } from './SariImage';
+
+interface VirtualTryOnStudioProps {
+  saris: Sari[];
+  initialSariId?: string;
+  onAddToBag: (sari: Sari) => void;
+}
+
+function drawSariDrape(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  sari: Sari,
+  drapeStyle: DrapeStyleId,
+  blouseHex: string,
+  opacity: number,
+  scale: number,
+  offsetX: number,
+  offsetY: number
+) {
+  ctx.save();
+  ctx.translate(width / 2 + offsetX, height * 0.56 + offsetY);
+  ctx.scale(scale, scale);
+
+  const primary = sari.colorHex;
+  const zari = sari.accentHex;
+  const blouse = blouseHex || primary;
+
+  // 1. Subtle blouse bodice overlay
+  ctx.globalAlpha = Math.min(0.88, opacity * 0.88);
+  ctx.fillStyle = blouse;
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.16, -height * 0.25);
+  ctx.quadraticCurveTo(0, -height * 0.18, width * 0.16, -height * 0.25);
+  ctx.lineTo(width * 0.14, -height * 0.05);
+  ctx.lineTo(-width * 0.14, -height * 0.05);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Lower pleated sari skirt silhouette
+  ctx.globalAlpha = opacity;
+  const skirtGrad = ctx.createLinearGradient(-width * 0.25, 0, width * 0.25, height * 0.42);
+  skirtGrad.addColorStop(0, primary);
+  skirtGrad.addColorStop(0.5, primary);
+  skirtGrad.addColorStop(1, '#1F1D1B');
+  ctx.fillStyle = skirtGrad;
+
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.17, -height * 0.04);
+  ctx.lineTo(width * 0.17, -height * 0.04);
+  ctx.quadraticCurveTo(width * 0.28, height * 0.18, width * 0.3, height * 0.43);
+  ctx.lineTo(-width * 0.3, height * 0.43);
+  ctx.quadraticCurveTo(-width * 0.28, height * 0.18, -width * 0.17, -height * 0.04);
+  ctx.closePath();
+  ctx.fill();
+
+  // Vertical pleat crease shading
+  ctx.save();
+  ctx.clip();
+  const pleats = 8;
+  for (let i = -pleats; i <= pleats; i++) {
+    const px = (i / pleats) * width * 0.15;
+    const pleatGrad = ctx.createLinearGradient(px - 8, 0, px + 8, 0);
+    pleatGrad.addColorStop(0, 'rgba(0,0,0,0.22)');
+    pleatGrad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+    pleatGrad.addColorStop(1, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = pleatGrad;
+    ctx.beginPath();
+    ctx.moveTo(px - 6, -height * 0.05);
+    ctx.lineTo(px + 6, -height * 0.05);
+    ctx.lineTo(px * 1.45 + 10, height * 0.44);
+    ctx.lineTo(px * 1.45 - 10, height * 0.44);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Bottom woven zari border
+  ctx.fillStyle = zari;
+  ctx.fillRect(-width * 0.32, height * 0.36, width * 0.64, height * 0.032);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.fillRect(-width * 0.32, height * 0.372, width * 0.64, height * 0.006);
+  ctx.fillStyle = zari;
+  ctx.fillRect(-width * 0.32, height * 0.352, width * 0.64, height * 0.004);
+  ctx.restore();
+
+  // 3. Diagonal Pallu according to selected drape style
+  ctx.save();
+  ctx.globalAlpha = Math.min(0.95, opacity * 1.02);
+  ctx.fillStyle = primary;
+
+  if (drapeStyle === 'nivi' || drapeStyle === 'modern') {
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.18, -height * 0.03);
+    ctx.lineTo(width * 0.09, -height * 0.27);
+    ctx.lineTo(width * 0.21, -height * 0.21);
+    ctx.lineTo(width * 0.04, height * 0.11);
+    ctx.lineTo(-width * 0.18, height * 0.03);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flowing pallu end
+    ctx.beginPath();
+    ctx.moveTo(width * 0.09, -height * 0.27);
+    ctx.lineTo(width * 0.22, -height * 0.21);
+    ctx.lineTo(width * 0.28, height * 0.21);
+    ctx.lineTo(width * 0.13, height * 0.24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Zari selvedge borders on pallu
+    ctx.strokeStyle = zari;
+    ctx.lineWidth = Math.max(4, width * 0.011);
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.17, -height * 0.03);
+    ctx.lineTo(width * 0.095, -height * 0.265);
+    ctx.stroke();
+
+    ctx.lineWidth = Math.max(3, width * 0.008);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.04, height * 0.10);
+    ctx.lineTo(width * 0.205, -height * 0.205);
+    ctx.stroke();
+
+    // Ornate pallu hem band
+    ctx.strokeStyle = zari;
+    ctx.lineWidth = Math.max(8, width * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.135, height * 0.21);
+    ctx.lineTo(width * 0.275, height * 0.185);
+    ctx.stroke();
+  } else if (drapeStyle === 'gujarati') {
+    // Seedha pallu cascading in front over right shoulder
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.21, -height * 0.25);
+    ctx.lineTo(-width * 0.04, -height * 0.26);
+    ctx.lineTo(width * 0.14, height * 0.19);
+    ctx.lineTo(-width * 0.2, height * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = zari;
+    ctx.lineWidth = Math.max(5, width * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.2, -height * 0.25);
+    ctx.lineTo(-width * 0.195, height * 0.18);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.04, -height * 0.26);
+    ctx.lineTo(width * 0.135, height * 0.19);
+    ctx.stroke();
+
+    ctx.lineWidth = Math.max(9, width * 0.022);
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.2, height * 0.16);
+    ctx.lineTo(width * 0.14, height * 0.17);
+    ctx.stroke();
+  } else {
+    // Bengali Atpoure draped over both shoulders
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.2, -height * 0.24);
+    ctx.lineTo(width * 0.2, -height * 0.24);
+    ctx.lineTo(width * 0.19, height * 0.11);
+    ctx.lineTo(-width * 0.19, height * 0.11);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = zari;
+    ctx.lineWidth = Math.max(6, width * 0.014);
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.19, height * 0.09);
+    ctx.lineTo(width * 0.19, height * 0.09);
+    ctx.stroke();
+
+    ctx.lineWidth = Math.max(4, width * 0.01);
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.19, -height * 0.23);
+    ctx.lineTo(width * 0.19, -height * 0.23);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Optional kamarbandh belt for Modern Belted style
+  if (drapeStyle === 'modern') {
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = zari;
+    ctx.fillRect(-width * 0.175, -height * 0.052, width * 0.35, height * 0.02);
+    ctx.strokeStyle = '#1F1D1B';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-width * 0.175, -height * 0.052, width * 0.35, height * 0.02);
+  }
+
+  ctx.restore();
+}
+
+export function VirtualTryOnStudio({
+  saris,
+  initialSariId,
+  onAddToBag,
+}: VirtualTryOnStudioProps) {
+  const [selectedId, setSelectedId] = useState(initialSariId || saris[0]?.id || '');
+  const [mode, setMode] = useState<'lookbook' | 'photo' | 'camera'>('lookbook');
+  const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(null);
+  const [drapeStyle, setDrapeStyle] = useState<DrapeStyleId>('nivi');
+  const [blouseHex, setBlouseHex] = useState('');
+  const [opacity, setOpacity] = useState(0.76);
+  const [scale, setScale] = useState(1);
+  const [offsetX, setOffsetX] = useState(0);
+  const [offsetY, setOffsetY] = useState(0);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+
+  const [customerNote, setCustomerNote] = useState('');
+  const [advice, setAdvice] = useState<StylistAdvice | null>(null);
+  const [adviceLoading, setAdviceLoading] = useState(false);
+  const [adviceError, setAdviceError] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const selectedSari = saris.find((s) => s.id === selectedId) || saris[0];
+
+  useEffect(() => {
+    if (initialSariId) {
+      setSelectedId(initialSariId);
+    }
+  }, [initialSariId]);
+
+  // Cleanup camera on unmount or mode change
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  // Render canvas whenever user photo + drape adjustments update
+  useEffect(() => {
+    if (mode !== 'photo' || !uploadedPhotoUrl || !canvasRef.current || !selectedSari) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const targetW = 600;
+      const targetH = 800;
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.fillStyle = '#F3F1ED';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      // Cover-fit portrait photo
+      const imgAspect = img.width / img.height;
+      const boxAspect = targetW / targetH;
+      let drawW = targetW;
+      let drawH = targetH;
+      let dx = 0;
+      let dy = 0;
+      if (imgAspect > boxAspect) {
+        drawW = targetH * imgAspect;
+        dx = -(drawW - targetW) / 2;
+      } else {
+        drawH = targetW / imgAspect;
+        dy = -(drawH - targetH) / 2;
+      }
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+
+      drawSariDrape(
+        ctx,
+        targetW,
+        targetH,
+        selectedSari,
+        drapeStyle,
+        blouseHex,
+        opacity,
+        scale,
+        offsetX,
+        offsetY
+      );
+    };
+    img.src = uploadedPhotoUrl;
+  }, [mode, uploadedPhotoUrl, selectedSari, drapeStyle, blouseHex, opacity, scale, offsetX, offsetY]);
+
+  const handleFileChange = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+    stopCamera();
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setUploadedPhotoUrl(reader.result);
+        setMode('photo');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const startCamera = async () => {
+    setCameraError(null);
+    setMode('camera');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 800 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraActive(true);
+    } catch {
+      setCameraError(
+        'Camera access is unavailable in this browser or blocked by permissions. Upload a photo instead to preview the drape.'
+      );
+      setCameraActive(false);
+    }
+  };
+
+  const captureSnapshot = () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    const temp = document.createElement('canvas');
+    temp.width = video.videoWidth;
+    temp.height = video.videoHeight;
+    const tctx = temp.getContext('2d');
+    if (!tctx) return;
+    tctx.drawImage(video, 0, 0);
+    const dataUrl = temp.toDataURL('image/jpeg', 0.92);
+    stopCamera();
+    setUploadedPhotoUrl(dataUrl);
+    setMode('photo');
+  };
+
+  const handleDownloadLook = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || mode !== 'photo') return;
+    const link = document.createElement('a');
+    link.download = `katha-loom-${selectedSari?.id || 'tryon'}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
+
+  const handleAskStylist = async () => {
+    if (!selectedSari) return;
+    setAdviceLoading(true);
+    setAdviceError(null);
+    try {
+      const blouseName =
+        BLOUSE_SWATCHES.find((b) => b.hex === blouseHex)?.name || 'Matching Tone';
+      const drapeLabel =
+        DRAPE_STYLES.find((d) => d.id === drapeStyle)?.label || 'Nivi Classic';
+
+      const resp = await fetch('/api/stylist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sariName: selectedSari.name,
+          fabric: selectedSari.fabric,
+          occasion: selectedSari.occasion,
+          drapeStyle: drapeLabel,
+          blouseTone: blouseName,
+          customerNote: customerNote.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        throw new Error(data.error || 'Could not load styling advice.');
+      }
+      setAdvice(data.advice as StylistAdvice);
+    } catch (err) {
+      setAdviceError(err instanceof Error ? err.message : 'Unable to reach styling service.');
+    } finally {
+      setAdviceLoading(false);
+    }
+  };
+
+  if (!selectedSari) return null;
+
+  return (
+    <section className="max-w-7xl mx-auto px-6 py-12 lg:py-16">
+      <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1F1D1B]/10 pb-8">
+        <div>
+          <p className="text-xs text-[#6B655E] mb-2">Interactive Studio</p>
+          <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B]">
+            Virtual Sari Try-On
+          </h1>
+          <p className="text-sm text-[#6B655E] mt-2 max-w-xl">
+            Upload a full-length or portrait photo, or open your camera, to layer any sari weave,
+            adjust drape style and blouse tone, and download your styled look.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
+          <button
+            type="button"
+            onClick={() => {
+              stopCamera();
+              setMode('lookbook');
+            }}
+            className={`px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              mode === 'lookbook'
+                ? 'bg-white text-[#1F1D1B] shadow-xs'
+                : 'text-[#6B655E] hover:text-[#1F1D1B]'
+            }`}
+          >
+            Studio Look
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              mode === 'photo'
+                ? 'bg-white text-[#1F1D1B] shadow-xs'
+                : 'text-[#6B655E] hover:text-[#1F1D1B]'
+            }`}
+          >
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            Upload Photo
+          </button>
+          <button
+            type="button"
+            onClick={() => void startCamera()}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              mode === 'camera'
+                ? 'bg-white text-[#1F1D1B] shadow-xs'
+                : 'text-[#6B655E] hover:text-[#1F1D1B]'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+            Live Camera
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => handleFileChange(e.target.files?.[0])}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        {/* Left: Preview Stage */}
+        <div className="lg:col-span-6">
+          <div className="relative bg-[#F3F1ED] border border-[#1F1D1B]/10 aspect-[3/4] overflow-hidden flex items-center justify-center">
+            {mode === 'lookbook' && (
+              <>
+                <SariImage
+                  src={selectedSari.imageUrl}
+                  alt={selectedSari.name}
+                  colorHex={selectedSari.colorHex}
+                  accentHex={selectedSari.accentHex}
+                  label={selectedSari.name}
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
+                  <p className="text-xs opacity-90 mb-1">
+                    {selectedSari.fabric} · {selectedSari.occasion}
+                  </p>
+                  <p className="font-serif text-2xl">{selectedSari.name}</p>
+                </div>
+              </>
+            )}
+
+            {mode === 'photo' && uploadedPhotoUrl && (
+              <canvas
+                ref={canvasRef}
+                className="w-full h-full object-contain"
+                aria-label="Virtual sari drape preview canvas"
+              />
+            )}
+
+            {mode === 'camera' && (
+              <div className="relative w-full h-full flex items-center justify-center bg-[#1F1D1B]">
+                {cameraError ? (
+                  <div className="text-center p-8 text-[#FAF9F7] max-w-sm">
+                    <VideoOff className="w-8 h-8 mx-auto mb-3 opacity-80" />
+                    <p className="text-sm leading-relaxed mb-5">{cameraError}</p>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-5 py-2.5 text-xs font-medium bg-[#FAF9F7] text-[#1F1D1B] hover:bg-[#EFECE3] cursor-pointer"
+                    >
+                      Choose Photo Instead
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      className="w-full h-full object-cover"
+                    />
+                    {cameraActive && (
+                      <div className="absolute inset-x-0 bottom-6 flex justify-center gap-3">
+                        <button
+                          type="button"
+                          onClick={captureSnapshot}
+                          className="px-6 py-2.5 text-xs font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] cursor-pointer"
+                        >
+                          Capture &amp; Drape Sari
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopCamera();
+                            setMode('lookbook');
+                          }}
+                          className="px-4 py-2.5 text-xs font-medium bg-white/90 text-[#1F1D1B] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {mode === 'photo' && (
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpacity(0.76);
+                  setScale(1);
+                  setOffsetX(0);
+                  setOffsetY(0);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B655E] hover:text-[#1F1D1B] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                Reset Alignment
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadLook}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                Download Look
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Sari Picker + Drape Controls + Styling Advice */}
+        <div className="lg:col-span-6 space-y-8">
+          {/* Sari Selector */}
+          <div>
+            <div className="flex items-baseline justify-between mb-3">
+              <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B]">
+                1. Choose a Sari
+              </h2>
+              <span className="font-mono text-sm text-[#1F1D1B] tabular-nums">
+                {formatINR(selectedSari.price)}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {saris.map((sari) => {
+                const active = sari.id === selectedSari.id;
+                return (
+                  <button
+                    key={sari.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(sari.id);
+                      setAdvice(null);
+                    }}
+                    title={sari.name}
+                    className={`group text-left cursor-pointer border p-1 transition-colors ${
+                      active
+                        ? 'border-[#7A232E] bg-white'
+                        : 'border-[#1F1D1B]/10 hover:border-[#1F1D1B]/40'
+                    }`}
+                  >
+                    <div className="aspect-[3/4] overflow-hidden bg-[#F3F1ED]">
+                      <SariImage
+                        src={sari.imageUrl}
+                        alt={sari.name}
+                        colorHex={sari.colorHex}
+                        accentHex={sari.accentHex}
+                      />
+                    </div>
+                    <p className="text-[11px] text-[#1F1D1B] truncate mt-1.5 px-0.5">
+                      {sari.colorName.split(' ')[0]}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Drape Style */}
+          <div className="border-t border-[#1F1D1B]/10 pt-6">
+            <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] mb-3">
+              2. Drape Style
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {DRAPE_STYLES.map((style) => {
+                const active = drapeStyle === style.id;
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => {
+                      setDrapeStyle(style.id);
+                      setAdvice(null);
+                    }}
+                    className={`p-3.5 text-left border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#7A232E] bg-[#7A232E]/5'
+                        : 'border-[#1F1D1B]/10 bg-white hover:border-[#1F1D1B]/30'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[#1F1D1B]">{style.label}</p>
+                    <p className="text-[11px] text-[#6B655E] mt-0.5">{style.note}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Blouse Shade */}
+          <div className="border-t border-[#1F1D1B]/10 pt-6">
+            <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] mb-3">
+              3. Blouse Pairing
+            </h2>
+            <div className="flex flex-wrap gap-2.5">
+              {BLOUSE_SWATCHES.map((swatch) => {
+                const active = blouseHex === swatch.hex;
+                return (
+                  <button
+                    key={swatch.name}
+                    type="button"
+                    onClick={() => setBlouseHex(swatch.hex)}
+                    className={`inline-flex items-center gap-2 px-3 py-2 text-xs border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#7A232E] text-[#1F1D1B] bg-white font-medium'
+                        : 'border-[#1F1D1B]/15 text-[#6B655E] hover:border-[#1F1D1B]/40'
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 border border-[#1F1D1B]/20 shrink-0"
+                      style={{ backgroundColor: swatch.hex || selectedSari.colorHex }}
+                      aria-hidden="true"
+                    />
+                    <span className="whitespace-nowrap">{swatch.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Fine Alignment Sliders (when photo is uploaded) */}
+          {mode === 'photo' && (
+            <div className="border-t border-[#1F1D1B]/10 pt-6 space-y-4">
+              <h2 className="font-serif text-xl font-semibold text-[#1F1D1B]">
+                Fit &amp; Transparency
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <label className="block">
+                  <span className="flex justify-between text-[#6B655E] mb-1">
+                    <span>Fabric Opacity</span>
+                    <span className="font-mono tabular-nums">{Math.round(opacity * 100)}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min="0.35"
+                    max="0.96"
+                    step="0.02"
+                    value={opacity}
+                    onChange={(e) => setOpacity(Number(e.target.value))}
+                    className="w-full accent-[#7A232E]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="flex justify-between text-[#6B655E] mb-1">
+                    <span>Scale</span>
+                    <span className="font-mono tabular-nums">{scale.toFixed(2)}×</span>
+                  </span>
+                  <input
+                    type="range"
+                    min="0.6"
+                    max="1.5"
+                    step="0.02"
+                    value={scale}
+                    onChange={(e) => setScale(Number(e.target.value))}
+                    className="w-full accent-[#7A232E]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="flex justify-between text-[#6B655E] mb-1">
+                    <span>Horizontal Position</span>
+                    <span className="font-mono tabular-nums">{offsetX}px</span>
+                  </span>
+                  <input
+                    type="range"
+                    min="-140"
+                    max="140"
+                    step="2"
+                    value={offsetX}
+                    onChange={(e) => setOffsetX(Number(e.target.value))}
+                    className="w-full accent-[#7A232E]"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="flex justify-between text-[#6B655E] mb-1">
+                    <span>Vertical Position</span>
+                    <span className="font-mono tabular-nums">{offsetY}px</span>
+                  </span>
+                  <input
+                    type="range"
+                    min="-180"
+                    max="180"
+                    step="2"
+                    value={offsetY}
+                    onChange={(e) => setOffsetY(Number(e.target.value))}
+                    className="w-full accent-[#7A232E]"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Direct Purchase Action */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => onAddToBag(selectedSari)}
+              className="w-full py-3.5 px-6 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] transition-colors cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+              Add {selectedSari.name} · {formatINR(selectedSari.price)}
+            </button>
+          </div>
+
+          {/* Styling Consultation (server-side gemini-helium) */}
+          <div className="border-t border-[#1F1D1B]/10 pt-6 bg-white p-6 border">
+            <div className="flex items-start justify-between gap-4 mb-3">
+              <div>
+                <h3 className="font-serif text-xl font-semibold text-[#1F1D1B]">
+                  Stylist Pairing Notes
+                </h3>
+                <p className="text-xs text-[#6B655E]">
+                  Get custom blouse, jewelry, hair, and drape guidance for this sari.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 mb-3">
+              <input
+                type="text"
+                maxLength={200}
+                value={customerNote}
+                onChange={(e) => setCustomerNote(e.target.value)}
+                placeholder="Optional note (e.g., evening outdoor reception, silver jewelry)"
+                className="flex-1 px-3.5 py-2 text-xs bg-[#FAF9F7] border border-[#1F1D1B]/20 focus:outline-none focus:border-[#7A232E]"
+              />
+              <button
+                type="button"
+                disabled={adviceLoading}
+                onClick={() => void handleAskStylist()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] disabled:bg-[#B8B1A8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                {adviceLoading ? 'Styling…' : 'Get Advice'}
+              </button>
+            </div>
+
+            {adviceError && (
+              <p className="text-xs text-[#7A232E] mt-2">{adviceError}</p>
+            )}
+
+            {advice && (
+              <dl className="mt-4 pt-4 border-t border-[#1F1D1B]/10 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <dt className="font-semibold text-[#1F1D1B] mb-0.5">Blouse Tailoring</dt>
+                  <dd className="text-[#3F3A35] leading-relaxed">{advice.blousePairing}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#1F1D1B] mb-0.5">Jewelry</dt>
+                  <dd className="text-[#3F3A35] leading-relaxed">{advice.jewelry}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#1F1D1B] mb-0.5">Drape Technique</dt>
+                  <dd className="text-[#3F3A35] leading-relaxed">{advice.drapeTip}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-[#1F1D1B] mb-0.5">Hair &amp; Finish</dt>
+                  <dd className="text-[#3F3A35] leading-relaxed">{advice.hairAndMakeup}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="font-semibold text-[#1F1D1B] mb-0.5">Footwear</dt>
+                  <dd className="text-[#3F3A35] leading-relaxed">{advice.footwear}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

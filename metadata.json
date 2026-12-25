@@ -1,0 +1,6 @@
+{
+  "name": "Katha & Loom",
+  "description": "An heirloom and contemporary sari boutique featuring curated handloom drapes, fabric and occasion filters, interactive virtual try-on studio, customer reviews, wishlist, secure checkout, buyer order tracking, and an admin fulfillment console with printable shipping labels.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

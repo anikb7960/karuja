@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'anikb7960@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Enforced on BOTH create and update)
+    // -------------------------------------------------------------------------
+    function isValidSari(data, sariId) {
+      return data.keys().hasAll([
+        'id', 'sku', 'name', 'subtitle', 'style', 'fabric', 'occasion',
+        'price', 'stock', 'colorName', 'colorHex', 'accentHex', 'imageUrl',
+        'description', 'weaversOrigin', 'blouseIncluded', 'drapeLength',
+        'care', 'active', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'sku', 'name', 'subtitle', 'style', 'fabric', 'occasion',
+        'price', 'stock', 'colorName', 'colorHex', 'accentHex', 'imageUrl',
+        'description', 'weaversOrigin', 'blouseIncluded', 'drapeLength',
+        'care', 'active', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && data.id == sariId
+      && isValidId(data.id)
+      && isBoundedString(data.sku, 2, 32)
+      && isBoundedString(data.name, 2, 120)
+      && isBoundedString(data.subtitle, 0, 160)
+      && data.style in ['Traditional', 'Modern']
+      && data.fabric in [
+        'Banarasi Silk', 'Kanjeevaram', 'Jamdani Muslin',
+        'Silk Organza', 'Satin Crepe', 'Chanderi', 'Georgette'
+      ]
+      && data.occasion in ['Bridal', 'Festive', 'Reception', 'Cocktail', 'Daytime', 'Ceremony']
+      && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000
+      && data.stock is int && data.stock >= 0 && data.stock <= 10000
+      && isBoundedString(data.colorName, 2, 40)
+      && isHexColor(data.colorHex)
+      && isHexColor(data.accentHex)
+      && isBoundedString(data.imageUrl, 0, 500)
+      && isBoundedString(data.description, 10, 1200)
+      && isBoundedString(data.weaversOrigin, 2, 80)
+      && data.blouseIncluded is bool
+      && isBoundedString(data.drapeLength, 2, 40)
+      && isBoundedString(data.care, 2, 160)
+      && data.active is bool
+      && isBoundedString(data.createdBy, 1, 128)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll([
+        'id', 'orderNumber', 'buyerId', 'buyerName', 'buyerEmail', 'phone',
+        'shippingAddress', 'city', 'postalCode', 'paymentMethod',
+        'paymentStatus', 'items', 'subtotal', 'shippingFee', 'total',
+        'status', 'trackingNumber', 'courierName', 'labelPrinted',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'orderNumber', 'buyerId', 'buyerName', 'buyerEmail', 'phone',
+        'shippingAddress', 'city', 'postalCode', 'paymentMethod',
+        'paymentStatus', 'items', 'subtotal', 'shippingFee', 'total',
+        'status', 'trackingNumber', 'courierName', 'labelPrinted',
+        'createdAt', 'updatedAt'
+      ])
+      && data.id == orderId
+      && isValidId(data.id)
+      && isBoundedString(data.orderNumber, 3, 32)
+      && isBoundedString(data.buyerId, 1, 128)
+      && isBoundedString(data.buyerName, 2, 100)
+      && isBoundedString(data.buyerEmail, 3, 160)
+      && isBoundedString(data.phone, 6, 30)
+      && isBoundedString(data.shippingAddress, 5, 280)
+      && isBoundedString(data.city, 2, 80)
+      && isBoundedString(data.postalCode, 3, 24)
+      && data.paymentMethod in ['Card (Verified)', 'UPI Instant', 'Cash on Delivery']
+      && data.paymentStatus in ['Paid', 'COD Pending']
+      && data.items is list
+      && data.items.size() >= 1
+      && data.items.size() <= 20
+      && data.items[0] is map
+      && (data.subtotal is int || data.subtotal is float) && data.subtotal >= 0 && data.subtotal <= 10000000
+      && (data.shippingFee is int || data.shippingFee is float) && data.shippingFee >= 0 && data.shippingFee <= 50000
+      && (data.total is int || data.total is float) && data.total >= 0 && data.total <= 10050000
+      && data.status in ['Confirmed', 'Packed', 'Dispatched', 'Delivered']
+      && isBoundedString(data.trackingNumber, 0, 64)
+      && isBoundedString(data.courierName, 0, 64)
+      && data.labelPrinted is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWishlistItem(data, userId, sariId) {
+      return data.keys().hasAll([
+        'sariId', 'userId', 'name', 'price', 'fabric', 'imageUrl', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'sariId', 'userId', 'name', 'price', 'fabric', 'imageUrl', 'createdAt'
+      ])
+      && data.sariId == sariId
+      && isValidId(data.sariId)
+      && data.userId == userId
+      && isBoundedString(data.name, 2, 120)
+      && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000
+      && isBoundedString(data.fabric, 2, 60)
+      && isBoundedString(data.imageUrl, 0, 500)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data, reviewId) {
+      return data.keys().hasAll([
+        'id', 'sariId', 'sariName', 'authorId', 'authorName',
+        'rating', 'title', 'comment', 'verifiedPurchase',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'sariId', 'sariName', 'authorId', 'authorName',
+        'rating', 'title', 'comment', 'verifiedPurchase',
+        'createdAt', 'updatedAt'
+      ])
+      && data.id == reviewId
+      && isValidId(data.id)
+      && isValidId(data.sariId)
+      && isBoundedString(data.sariName, 2, 120)
+      && isBoundedString(data.authorId, 1, 128)
+      && isBoundedString(data.authorName, 2, 80)
+      && data.rating is int && data.rating >= 1 && data.rating <= 5
+      && isBoundedString(data.title, 2, 100)
+      && isBoundedString(data.comment, 5, 800)
+      && data.verifiedPurchase is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /saris/{sariId}
+    // -------------------------------------------------------------------------
+    match /saris/{sariId} {
+      allow get: if isValidId(sariId);
+      allow list: if resource.data.active == true || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(sariId)
+        && isValidSari(incoming(), sariId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(sariId)
+        && isValidSari(incoming(), sariId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sku', 'name', 'subtitle', 'style', 'fabric', 'occasion',
+          'price', 'stock', 'colorName', 'colorHex', 'accentHex', 'imageUrl',
+          'description', 'weaversOrigin', 'blouseIncluded', 'drapeLength',
+          'care', 'active', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(sariId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /orders/{orderId} (PII Isolated)
+    // -------------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow get: if isSignedIn()
+        && isValidId(orderId)
+        && (existing().buyerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.buyerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming(), orderId)
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'Confirmed'
+        && incoming().trackingNumber == ''
+        && incoming().courierName == ''
+        && incoming().labelPrinted == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming(), orderId)
+        && incoming().buyerId == existing().buyerId
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action: Print Shipping Label
+          incoming().diff(existing()).affectedKeys().hasOnly(['labelPrinted', 'updatedAt']) ||
+          // Action: Pack or Dispatch / Update Fulfillment
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'trackingNumber', 'courierName', 'labelPrinted', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}/wishlist/{sariId} (Owner Isolated)
+    // -------------------------------------------------------------------------
+    match /users/{userId}/wishlist/{sariId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(sariId)
+        && request.auth.uid == userId;
+
+      allow list: if isSignedIn()
+        && request.auth.uid == userId
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(sariId)
+        && request.auth.uid == userId
+        && isValidWishlistItem(incoming(), userId, sariId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(sariId)
+        && request.auth.uid == userId;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /reviews/{reviewId}
+    // -------------------------------------------------------------------------
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming(), reviewId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming(), reviewId)
+        && incoming().authorId == existing().authorId
+        && incoming().sariId == existing().sariId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'title', 'comment', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reviewId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{adminUid}
+    // -------------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Startup Connection Check Document
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if false;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

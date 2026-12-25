@@ -1,0 +1,285 @@
+import { useState } from 'react';
+import { Heart, LogOut, Package, ShoppingBag, Trash2, Truck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import {
+  formatINR,
+  formatOrderDate,
+  ORDER_STATUS_STEPS,
+  type Order,
+  type Sari,
+  type WishlistItem,
+} from '../types';
+import { SariImage } from './SariImage';
+
+interface BuyerOrdersPaneProps {
+  orders: Order[];
+  ordersLoading: boolean;
+  wishlist: WishlistItem[];
+  saris: Sari[];
+  onAddToBag: (sari: Sari) => void;
+  onRemoveWishlist: (sariId: string) => Promise<void>;
+  onTryOn: (sari: Sari) => void;
+  onOpenReviewForSari: (sariId: string) => void;
+}
+
+export function BuyerOrdersPane({
+  orders,
+  ordersLoading,
+  wishlist,
+  saris,
+  onAddToBag,
+  onRemoveWishlist,
+  onTryOn,
+  onOpenReviewForSari,
+}: BuyerOrdersPaneProps) {
+  const { user, signInWithGoogle, logOut, authError } = useAuth();
+  const [tab, setTab] = useState<'orders' | 'wishlist'>('orders');
+
+  if (!user) {
+    return (
+      <section className="max-w-3xl mx-auto px-6 py-24 text-center">
+        <p className="text-xs text-[#6B655E] mb-2">Customer Account</p>
+        <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B] mb-4">
+          Orders &amp; Saved Drapes
+        </h1>
+        <p className="text-sm text-[#6B655E] leading-relaxed max-w-md mx-auto mb-8">
+          Sign in with your Google account to view purchased saris, track dispatch and courier
+          numbers, and manage your private wishlist across devices.
+        </p>
+        <button
+          type="button"
+          onClick={() => void signInWithGoogle()}
+          className="px-7 py-3.5 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors cursor-pointer"
+        >
+          Sign in with Google
+        </button>
+        {authError && <p className="mt-4 text-xs text-[#7A232E]">{authError}</p>}
+      </section>
+    );
+  }
+
+  return (
+    <section className="max-w-6xl mx-auto px-6 py-12 lg:py-16">
+      {/* Account header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-[#1F1D1B]/10 pb-8 mb-8">
+        <div>
+          <p className="text-xs text-[#6B655E] mb-1.5">Buyer Pane</p>
+          <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B]">
+            {user.displayName || 'Welcome back'}
+          </h1>
+          <p className="text-xs text-[#6B655E] mt-1">{user.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void logOut()}
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors self-start sm:self-auto cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+          Sign Out
+        </button>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-fit mb-10">
+        <button
+          type="button"
+          onClick={() => setTab('orders')}
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            tab === 'orders'
+              ? 'bg-white text-[#1F1D1B] shadow-xs'
+              : 'text-[#6B655E] hover:text-[#1F1D1B]'
+          }`}
+        >
+          <Package className="w-3.5 h-3.5" aria-hidden="true" />
+          My Orders ({orders.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('wishlist')}
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            tab === 'wishlist'
+              ? 'bg-white text-[#1F1D1B] shadow-xs'
+              : 'text-[#6B655E] hover:text-[#1F1D1B]'
+          }`}
+        >
+          <Heart className="w-3.5 h-3.5" aria-hidden="true" />
+          Wishlist ({wishlist.length})
+        </button>
+      </div>
+
+      {tab === 'orders' && (
+        <div className="space-y-6">
+          {ordersLoading ? (
+            <p className="text-sm text-[#6B655E] py-12">Loading your order history…</p>
+          ) : orders.length === 0 ? (
+            <div className="bg-white border border-[#1F1D1B]/10 p-12 text-center">
+              <p className="font-serif text-2xl text-[#1F1D1B] mb-2">No orders yet</p>
+              <p className="text-sm text-[#6B655E]">
+                Once you place an order through checkout, live dispatch tracking will appear here.
+              </p>
+            </div>
+          ) : (
+            orders.map((order) => {
+              const currentIdx = Math.max(0, ORDER_STATUS_STEPS.indexOf(order.status));
+              return (
+                <article
+                  key={order.id}
+                  className="bg-white border border-[#1F1D1B]/10 p-6 sm:p-8 space-y-6"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#1F1D1B]/10">
+                    <div>
+                      <p className="font-mono text-xs text-[#6B655E]">
+                        {order.orderNumber} · {formatOrderDate(order.createdAt)}
+                      </p>
+                      <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] mt-0.5">
+                        Status: {order.status}
+                      </h2>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <p className="font-mono text-base font-medium text-[#1F1D1B] tabular-nums">
+                        {formatINR(order.total)}
+                      </p>
+                      <p className="text-xs text-[#6B655E]">
+                        {order.paymentMethod} · {order.paymentStatus}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 4-step fulfillment progress */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {ORDER_STATUS_STEPS.map((stepName, idx) => {
+                      const done = idx <= currentIdx;
+                      return (
+                        <div key={stepName} className="space-y-1.5">
+                          <div
+                            className={`h-1 w-full ${done ? 'bg-[#7A232E]' : 'bg-[#E5E1DA]'}`}
+                          />
+                          <p
+                            className={`text-xs ${
+                              done ? 'text-[#1F1D1B] font-medium' : 'text-[#9A938A]'
+                            }`}
+                          >
+                            {stepName}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tracking banner */}
+                  {(order.trackingNumber || order.courierName) && (
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 bg-[#F3F1ED] px-4 py-3 text-xs border border-[#1F1D1B]/10">
+                      <span className="inline-flex items-center gap-2 font-medium text-[#1F1D1B]">
+                        <Truck className="w-3.5 h-3.5 text-[#7A232E]" aria-hidden="true" />
+                        Dispatched via {order.courierName || 'Courier'}
+                      </span>
+                      <span className="font-mono text-[#3F3A35]">
+                        Tracking: {order.trackingNumber || 'Pending'}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Line items */}
+                  <ul className="divide-y divide-[#1F1D1B]/10">
+                    {order.items.map((item) => (
+                      <li key={`${order.id}-${item.sariId}`} className="py-4 flex items-center gap-4">
+                        <div className="w-16 h-20 bg-[#F3F1ED] shrink-0 overflow-hidden">
+                          <SariImage src={item.imageUrl} alt={item.name} label={item.name} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-[#1F1D1B] truncate">{item.name}</p>
+                          <p className="text-xs text-[#6B655E]">
+                            {item.fabric} · Qty {item.quantity} · {formatINR(item.price)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenReviewForSari(item.sariId)}
+                          className="text-xs font-medium text-[#7A232E] hover:underline whitespace-nowrap cursor-pointer"
+                        >
+                          Write Review
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <p className="text-xs text-[#6B655E] pt-2 border-t border-[#1F1D1B]/10">
+                    Delivering to {order.buyerName} · {order.shippingAddress}, {order.city}{' '}
+                    {order.postalCode} · {order.phone}
+                  </p>
+                </article>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'wishlist' && (
+        <div>
+          {wishlist.length === 0 ? (
+            <div className="bg-white border border-[#1F1D1B]/10 p-12 text-center">
+              <p className="font-serif text-2xl text-[#1F1D1B] mb-2">Your wishlist is quiet</p>
+              <p className="text-sm text-[#6B655E]">
+                Tap the heart icon on any sari in the collection to save it here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {wishlist.map((item) => {
+                const liveSari = saris.find((s) => s.id === item.sariId);
+                return (
+                  <article
+                    key={item.sariId}
+                    className="bg-white border border-[#1F1D1B]/10 flex flex-col"
+                  >
+                    <div className="aspect-[3/4] bg-[#F3F1ED] overflow-hidden">
+                      <SariImage src={item.imageUrl} alt={item.name} label={item.name} />
+                    </div>
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div>
+                        <p className="text-xs text-[#6B655E] mb-1">{item.fabric}</p>
+                        <h3 className="text-sm font-semibold text-[#1F1D1B]">{item.name}</h3>
+                        <p className="font-mono text-sm text-[#1F1D1B] tabular-nums mt-1">
+                          {formatINR(item.price)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {liveSari && (
+                          <button
+                            type="button"
+                            onClick={() => onAddToBag(liveSari)}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] transition-colors cursor-pointer"
+                          >
+                            <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                            Add to Bag
+                          </button>
+                        )}
+                        {liveSari && (
+                          <button
+                            type="button"
+                            onClick={() => onTryOn(liveSari)}
+                            className="py-2.5 px-3 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] cursor-pointer"
+                          >
+                            Try On
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void onRemoveWishlist(item.sariId)}
+                          aria-label={`Remove ${item.name} from wishlist`}
+                          className="p-2.5 border border-[#1F1D1B]/15 text-[#6B655E] hover:text-[#7A232E] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
