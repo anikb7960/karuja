@@ -603,97 +603,17 @@ export default function App() {
       <main className="flex-1">
         {activeView === 'collection' && (
           <>
-            {/* Editorial Campaign Hero */}
-            <section className="max-w-7xl mx-auto px-4 md:px-6 pt-5 pb-10 lg:pt-12 lg:pb-16">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
-                <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center py-2 lg:py-8">
-                  <p className="text-xs text-[#6B655E] mb-2.5 lg:mb-4">
-                    Handloom Heritage · Contemporary Drape
-                  </p>
-                  <h1 className="font-serif text-[clamp(2.15rem,4.4vw,4rem)] font-semibold leading-[1.06] tracking-tight text-[#1F1D1B] mb-3.5 lg:mb-5">
-                    Timeless Six Yards, Woven for Today
-                  </h1>
-                  <p className="text-sm sm:text-base text-[#6B655E] leading-relaxed max-w-md mb-6 lg:mb-8">
-                    Discover heirloom Banarasi and Kanjeevaram silks alongside fluid modern
-                    organzas. Preview every weave in our virtual try-on studio before you order.
-                  </p>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        document
-                          .getElementById('catalog-section')
-                          ?.scrollIntoView({ behavior: 'smooth' })
-                      }
-                      className="w-full sm:w-auto min-h-[46px] px-7 py-3 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
-                    >
-                      Explore Collection
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('tryon')}
-                      className="inline-flex items-center justify-center sm:justify-start min-h-[44px] text-sm font-medium text-[#1F1D1B] underline underline-offset-4 hover:text-[#7A232E] transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      Open Virtual Try-On
-                    </button>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-7 order-1 lg:order-2 bg-[#F3F1ED] aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[460px] overflow-hidden border border-[#1F1D1B]/10">
-                  <SariImage
-                    src={HERO_IMAGE}
-                    alt="Woman draped in a deep garnet crimson and antique gold Banarasi silk sari inside a sunlit sandstone courtyard"
-                    colorHex="#631D28"
-                    accentHex="#D1A95A"
-                    label="Katha & Loom Editorial"
-                    className="w-full h-full object-cover object-[center_20%]"
-                  />
-                </div>
-              </div>
-
-              {/* Clean 4-column quiet strip below hero */}
-              <div className="mt-8 lg:mt-10 pt-5 lg:pt-6 border-t border-[#1F1D1B]/10 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 lg:gap-6 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setProvenanceTarget({
-                      origin: 'Varanasi, Uttar Pradesh',
-                      showSwitcher: true,
-                    })
-                  }
-                  className="text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
-                >
-                  <p className="font-medium text-[#1F1D1B] group-hover:text-[#7A232E] transition-colors underline underline-offset-4 decoration-[#1F1D1B]/25 group-hover:decoration-[#7A232E]">
-                    Direct Weaver Clusters
-                  </p>
-                  <p className="text-[#6B655E] mt-0.5">Varanasi · Kanchipuram · Shantipur</p>
-                </button>
-                <div>
-                  <p className="font-medium text-[#1F1D1B]">Virtual Drape Preview</p>
-                  <p className="text-[#6B655E] mt-0.5">Photo upload &amp; live camera fit</p>
-                </div>
-                <div>
-                  <p className="font-medium text-[#1F1D1B]">Complimentary Shipping</p>
-                  <p className="text-[#6B655E] mt-0.5">On orders above {formatINR(FREE_SHIPPING_THRESHOLD)}</p>
-                </div>
-                <div>
-                  <p className="font-medium text-[#1F1D1B]">Tracked Dispatch</p>
-                  <p className="text-[#6B655E] mt-0.5">Printed labels &amp; live courier AWB</p>
-                </div>
-              </div>
-            </section>
-
             {/* Filterable Sari Catalog */}
             <section
               id="catalog-section"
-              className="max-w-7xl mx-auto px-4 md:px-6 py-10 md:py-14 border-t border-[#1F1D1B]/10"
+              className="max-w-7xl mx-auto px-4 md:px-6 pt-6 pb-12 md:pt-10 md:pb-16"
             >
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 md:gap-6 mb-7 md:mb-10">
                 <div>
                   <p className="text-xs text-[#6B655E] mb-1.5 md:mb-2">Curated Archive</p>
-                  <h2 className="font-serif text-3xl md:text-4xl font-semibold text-[#1F1D1B]">
+                  <h1 className="font-serif text-3xl md:text-4xl font-semibold text-[#1F1D1B]">
                     Featured Drapes
-                  </h2>
+                  </h1>
                 </div>
 
                 {/* Mobile Compact Filter Toolbar (< md) */}
@@ -1077,6 +997,86 @@ export default function App() {
                 </div>
               </div>
             )}
+
+            {/* Editorial Campaign Hero (placed below the sari catalog) */}
+            <section className="max-w-7xl mx-auto px-4 md:px-6 py-10 lg:py-16 border-t border-[#1F1D1B]/10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
+                <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center py-2 lg:py-8">
+                  <p className="text-xs text-[#6B655E] mb-2.5 lg:mb-4">
+                    Handloom Heritage · Contemporary Drape
+                  </p>
+                  <h2 className="font-serif text-[clamp(2.15rem,4.4vw,4rem)] font-semibold leading-[1.06] tracking-tight text-[#1F1D1B] mb-3.5 lg:mb-5">
+                    Timeless Six Yards, Woven for Today
+                  </h2>
+                  <p className="text-sm sm:text-base text-[#6B655E] leading-relaxed max-w-md mb-6 lg:mb-8">
+                    Discover heirloom Banarasi and Kanjeevaram silks alongside fluid modern
+                    organzas. Preview every weave in our virtual try-on studio before you order.
+                  </p>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById('catalog-section')
+                          ?.scrollIntoView({ behavior: 'smooth' })
+                      }
+                      className="w-full sm:w-auto min-h-[46px] px-7 py-3 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
+                    >
+                      Explore Collection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('tryon')}
+                      className="inline-flex items-center justify-center sm:justify-start min-h-[44px] text-sm font-medium text-[#1F1D1B] underline underline-offset-4 hover:text-[#7A232E] transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      Open Virtual Try-On
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 order-1 lg:order-2 bg-[#F3F1ED] aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[460px] overflow-hidden border border-[#1F1D1B]/10">
+                  <SariImage
+                    src={HERO_IMAGE}
+                    alt="Woman draped in a deep garnet crimson and antique gold Banarasi silk sari inside a sunlit sandstone courtyard"
+                    colorHex="#631D28"
+                    accentHex="#D1A95A"
+                    label="Katha & Loom Editorial"
+                    className="w-full h-full object-cover object-[center_20%]"
+                  />
+                </div>
+              </div>
+
+              {/* Clean 4-column quiet strip below editorial section */}
+              <div className="mt-8 lg:mt-10 pt-5 lg:pt-6 border-t border-[#1F1D1B]/10 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 lg:gap-6 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProvenanceTarget({
+                      origin: 'Varanasi, Uttar Pradesh',
+                      showSwitcher: true,
+                    })
+                  }
+                  className="text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+                >
+                  <p className="font-medium text-[#1F1D1B] group-hover:text-[#7A232E] transition-colors underline underline-offset-4 decoration-[#1F1D1B]/25 group-hover:decoration-[#7A232E]">
+                    Direct Weaver Clusters
+                  </p>
+                  <p className="text-[#6B655E] mt-0.5">Varanasi · Kanchipuram · Shantipur</p>
+                </button>
+                <div>
+                  <p className="font-medium text-[#1F1D1B]">Virtual Drape Preview</p>
+                  <p className="text-[#6B655E] mt-0.5">Photo upload &amp; live camera fit</p>
+                </div>
+                <div>
+                  <p className="font-medium text-[#1F1D1B]">Complimentary Shipping</p>
+                  <p className="text-[#6B655E] mt-0.5">On orders above {formatINR(FREE_SHIPPING_THRESHOLD)}</p>
+                </div>
+                <div>
+                  <p className="font-medium text-[#1F1D1B]">Tracked Dispatch</p>
+                  <p className="text-[#6B655E] mt-0.5">Printed labels &amp; live courier AWB</p>
+                </div>
+              </div>
+            </section>
 
             {/* Craftsmanship Story */}
             <section className="max-w-7xl mx-auto px-6 py-20 border-t border-[#1F1D1B]/10">
