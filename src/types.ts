@@ -120,6 +120,21 @@ export interface WishlistItem {
   createdAt?: unknown;
 }
 
+export const ADDRESS_LABELS = ['Home', 'Work', 'Other'] as const;
+export type AddressLabel = (typeof ADDRESS_LABELS)[number];
+
+export interface SavedAddress {
+  id: string;
+  userId: string;
+  label: AddressLabel;
+  recipientName: string;
+  phone: string;
+  shippingAddress: string;
+  city: string;
+  postalCode: string;
+  createdAt?: unknown;
+}
+
 export interface Review {
   id: string;
   sariId: string;

@@ -250,6 +250,73 @@ app.post('/api/admin/auth/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+// Real-time Indian PIN Code verification via India Post API
+const INDIA_PIN_PATTERN = /^[1-9][0-9]{5}$/;
+
+app.get('/api/pincode/:pin', async (req, res) => {
+  const pin = String(req.params.pin || '').trim();
+  if (!INDIA_PIN_PATTERN.test(pin)) {
+    res.status(400).json({
+      valid: false,
+      error: 'Enter a valid 6-digit Indian PIN code (cannot start with 0).',
+    });
+    return;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const upstream = await fetch(`https://api.postalpincode.in/pincode/${pin}`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!upstream.ok) {
+      res.status(502).json({
+        valid: false,
+        unavailable: true,
+        error: 'PIN verification service is temporarily unavailable. Please try again.',
+      });
+      return;
+    }
+
+    const payload = (await upstream.json()) as Array<{
+      Status?: string;
+      PostOffice?: Array<{
+        Name?: string;
+        District?: string;
+        Division?: string;
+        State?: string;
+      }> | null;
+    }>;
+
+    const record = Array.isArray(payload) ? payload[0] : null;
+    const office = record?.PostOffice && record.PostOffice.length > 0 ? record.PostOffice[0] : null;
+    if (record?.Status !== 'Success' || !office) {
+      res.status(404).json({
+        valid: false,
+        error: `PIN code ${pin} was not found. Please check and enter a valid Indian PIN code.`,
+      });
+      return;
+    }
+
+    res.json({
+      valid: true,
+      pin,
+      office: office.Name || '',
+      district: office.District || office.Division || '',
+      state: office.State || '',
+    });
+  } catch {
+    res.status(502).json({
+      valid: false,
+      unavailable: true,
+      error: 'Could not reach the PIN verification service. Please try again.',
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+});
+
 // Personalized Sari Styling Advice powered by gemini-helium (Interactions API)
 app.post('/api/stylist', async (req, res) => {
   try {

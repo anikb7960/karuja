@@ -33,6 +33,7 @@ import {
   OperationType,
   SARI_FABRICS,
   SARI_OCCASIONS,
+  type AddressLabel,
   type AppView,
   type BlouseMeasurements,
   type CartItem,
@@ -41,6 +42,7 @@ import {
   type PaymentMethod,
   type Review,
   type Sari,
+  type SavedAddress,
   type WishlistItem,
 } from './types';
 
@@ -81,6 +83,7 @@ export default function App() {
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
   // Filter state
   const [styleFilter, setStyleFilter] = useState<'All' | 'Traditional' | 'Modern'>('All');
@@ -181,6 +184,7 @@ export default function App() {
       setBuyerOrders([]);
       setAdminOrders([]);
       setWishlist([]);
+      setSavedAddresses([]);
       return;
     }
 
@@ -195,6 +199,22 @@ export default function App() {
       setWishlist(wishSnap.docs.map((d) => d.data() as WishlistItem));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/wishlist`);
+    }
+
+    try {
+      const addrQuery = query(
+        collection(db, 'users', user.uid, 'addresses'),
+        where('userId', '==', user.uid),
+        limit(10)
+      );
+      const addrSnap = await getDocs(addrQuery);
+      const loadedAddresses = addrSnap.docs.map((d) => ({
+        ...(d.data() as SavedAddress),
+        id: d.id,
+      }));
+      setSavedAddresses(loadedAddresses);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/addresses`);
     }
 
     try {
@@ -411,6 +431,67 @@ export default function App() {
       showToast(`Saved ${sari.name} to wishlist`);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, refPath);
+    }
+  };
+
+  // Saved delivery addresses (Firestore owner-isolated)
+  const handleSaveAddress = async (addr: {
+    label: AddressLabel;
+    recipientName: string;
+    phone: string;
+    shippingAddress: string;
+    city: string;
+    postalCode: string;
+  }): Promise<SavedAddress | null> => {
+    if (!user) return null;
+    const trimmedStreet = addr.shippingAddress.trim().slice(0, 280);
+    const trimmedPin = addr.postalCode.trim().slice(0, 24);
+    const trimmedPhone = addr.phone.trim().slice(0, 30);
+
+    // Avoid saving duplicate exact address entries
+    const duplicate = savedAddresses.find(
+      (a) =>
+        a.shippingAddress.toLowerCase() === trimmedStreet.toLowerCase() &&
+        a.postalCode.toLowerCase() === trimmedPin.toLowerCase() &&
+        a.phone === trimmedPhone
+    );
+    if (duplicate) return duplicate;
+
+    const addressId = `addr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const refPath = `users/${user.uid}/addresses/${addressId}`;
+    const payload: SavedAddress = {
+      id: addressId,
+      userId: user.uid,
+      label: addr.label,
+      recipientName: addr.recipientName.trim().slice(0, 100),
+      phone: trimmedPhone,
+      shippingAddress: trimmedStreet,
+      city: addr.city.trim().slice(0, 80),
+      postalCode: trimmedPin,
+      createdAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'addresses', addressId), payload);
+      const clientCopy: SavedAddress = { ...payload, createdAt: new Date() };
+      setSavedAddresses((prev) => [clientCopy, ...prev].slice(0, 10));
+      showToast(`Saved ${addr.label} address`);
+      return clientCopy;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, refPath);
+      return null;
+    }
+  };
+
+  const handleDeleteAddress = async (addressId: string) => {
+    if (!user) return;
+    const refPath = `users/${user.uid}/addresses/${addressId}`;
+    try {
+      await deleteDoc(doc(db, 'users', user.uid, 'addresses', addressId));
+      setSavedAddresses((prev) => prev.filter((a) => a.id !== addressId));
+      showToast('Address removed');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, refPath);
     }
   };
 
@@ -1271,6 +1352,8 @@ export default function App() {
             onTryOn={openTryOnWithSari}
             onOpenReviewForSari={openReviewForSari}
             onOpenReviews={() => handleNavigate('collection', 'reviews-section')}
+            savedAddresses={savedAddresses}
+            onDeleteAddress={handleDeleteAddress}
             activeTab={buyerTab}
             onTabChange={setBuyerTab}
           />
@@ -1380,6 +1463,9 @@ export default function App() {
         }}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
+        savedAddresses={savedAddresses}
+        onSaveAddress={handleSaveAddress}
+        onDeleteAddress={handleDeleteAddress}
         onPlaceOrder={handlePlaceOrder}
         onViewOrders={() => handleNavigate('orders')}
       />

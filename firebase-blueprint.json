@@ -151,6 +151,33 @@
       },
       "required": ["sariId", "userId", "name", "price", "fabric", "imageUrl", "createdAt"]
     },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Private saved delivery address inside a buyer's account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "enum": ["Home", "Work", "Other"] },
+        "recipientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "shippingAddress": { "type": "string", "minLength": 5, "maxLength": 280 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "label",
+        "recipientName",
+        "phone",
+        "shippingAddress",
+        "city",
+        "postalCode",
+        "createdAt"
+      ]
+    },
     "Review": {
       "title": "Review",
       "description": "Customer review for a sari design.",
@@ -205,6 +232,10 @@
     "/users/{userId}/wishlist/{sariId}": {
       "schema": { "$ref": "#/entities/WishlistItem" },
       "description": "Private wishlist items scoped exclusively to userId."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Private saved delivery addresses scoped exclusively to userId."
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },

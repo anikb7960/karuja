@@ -172,6 +172,27 @@ service cloud.firestore {
       && data.createdAt is timestamp;
     }
 
+    function isValidSavedAddress(data, userId, addressId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'label', 'recipientName', 'phone',
+        'shippingAddress', 'city', 'postalCode', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'label', 'recipientName', 'phone',
+        'shippingAddress', 'city', 'postalCode', 'createdAt'
+      ])
+      && data.id == addressId
+      && isValidId(data.id)
+      && data.userId == userId
+      && data.label in ['Home', 'Work', 'Other']
+      && isBoundedString(data.recipientName, 2, 100)
+      && isBoundedString(data.phone, 6, 30)
+      && isBoundedString(data.shippingAddress, 5, 280)
+      && isBoundedString(data.city, 2, 80)
+      && isBoundedString(data.postalCode, 3, 24)
+      && data.createdAt is timestamp;
+    }
+
     function isValidReview(data, reviewId) {
       return data.keys().hasAll([
         'id', 'sariId', 'sariName', 'authorId', 'authorName',
@@ -296,6 +317,34 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && isValidId(userId)
         && isValidId(sariId)
+        && request.auth.uid == userId;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}/addresses/{addressId} (Owner Isolated)
+    // -------------------------------------------------------------------------
+    match /users/{userId}/addresses/{addressId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(addressId)
+        && request.auth.uid == userId;
+
+      allow list: if isSignedIn()
+        && request.auth.uid == userId
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(addressId)
+        && request.auth.uid == userId
+        && isValidSavedAddress(incoming(), userId, addressId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(addressId)
         && request.auth.uid == userId;
     }
 
