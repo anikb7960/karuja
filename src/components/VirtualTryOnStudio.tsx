@@ -422,28 +422,34 @@ export function VirtualTryOnStudio({
       : 'w-full h-full object-cover object-top';
 
   return (
-    <section className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-12 lg:py-16">
-      {onBackToCollection && (
-        <button
-          type="button"
-          onClick={onBackToCollection}
-          className="inline-flex items-center gap-1.5 min-h-[40px] mb-3 md:mb-4 text-xs font-medium text-[#6B655E] hover:text-[#1F1D1B] transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Back to Collection
-        </button>
-      )}
-
-      <div className="mb-6 md:mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1F1D1B]/10 pb-5 md:pb-8">
-        <div>
-          <p className="text-xs text-[#6B655E] mb-1.5 md:mb-2">Interactive Studio &amp; Details</p>
-          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#1F1D1B]">
-            Virtual Sari Try-On
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6B655E] mt-1.5 max-w-xl">
-            Review every craft detail, upload a photo or open your camera to layer the drape, and
-            add directly to your bag.
-          </p>
+    <section className="max-w-7xl mx-auto px-4 md:px-6 pt-2 pb-10 md:py-12 lg:py-16">
+      {/* Compact mobile top row: Back + Mode Switcher; full editorial header on md+ */}
+      <div className="mb-3 md:mb-10 md:border-b md:border-[#1F1D1B]/10 md:pb-8 flex flex-col md:flex-row md:items-end justify-between gap-2.5 md:gap-4">
+        <div className="flex items-center justify-between md:block">
+          {onBackToCollection && (
+            <button
+              type="button"
+              onClick={onBackToCollection}
+              className="inline-flex items-center gap-1.5 min-h-[38px] md:mb-3 text-xs font-medium text-[#6B655E] hover:text-[#1F1D1B] transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back</span>
+              <span className="hidden md:inline">to Collection</span>
+            </button>
+          )}
+          <span className="md:hidden text-[11px] font-medium tracking-[0.08em] uppercase text-[#6B655E]">
+            {selectedSari.fabric}
+          </span>
+          <div className="hidden md:block">
+            <p className="text-xs text-[#6B655E] mb-2">Interactive Studio &amp; Details</p>
+            <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B]">
+              Virtual Sari Try-On
+            </h1>
+            <p className="text-sm text-[#6B655E] mt-1.5 max-w-xl">
+              Review every craft detail, upload a photo or open your camera to layer the drape, and
+              add directly to your bag.
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
@@ -453,7 +459,7 @@ export function VirtualTryOnStudio({
               stopCamera();
               setMode('lookbook');
             }}
-            className={`min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] md:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 md:py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'lookbook'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
@@ -464,7 +470,7 @@ export function VirtualTryOnStudio({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 md:py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'photo'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
@@ -476,7 +482,7 @@ export function VirtualTryOnStudio({
           <button
             type="button"
             onClick={() => void startCamera()}
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 md:py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'camera'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
@@ -495,10 +501,10 @@ export function VirtualTryOnStudio({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left: Preview Stage */}
-        <div className="lg:col-span-6">
-          <div className="relative bg-[#F3F1ED] border border-[#1F1D1B]/10 aspect-[3/4] overflow-hidden flex items-center justify-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
+        {/* Left: Preview Stage (edge-to-edge and height-bounded on mobile so CTA stays above the fold) */}
+        <div className="lg:col-span-6 -mx-4 md:mx-0">
+          <div className="relative bg-[#F3F1ED] border-y md:border border-[#1F1D1B]/10 aspect-[4/4.2] max-h-[52dvh] md:max-h-none md:aspect-[3/4] w-full overflow-hidden flex items-center justify-center">
             {mode === 'lookbook' && (
               <>
                 <SariImage
@@ -509,7 +515,20 @@ export function VirtualTryOnStudio({
                   label={selectedSari.name}
                   className={portraitCropClass(selectedSari.imageUrl)}
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
+                {/* Mobile quick-wishlist button floating on image */}
+                <button
+                  type="button"
+                  onClick={() => onToggleWishlist(selectedSari)}
+                  aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                  className="md:hidden absolute top-3 right-3 w-10 h-10 rounded-full bg-[#FAF9F7]/90 backdrop-blur-xs border border-[#1F1D1B]/10 flex items-center justify-center text-[#1F1D1B] active:scale-95 transition-transform cursor-pointer"
+                >
+                  <Heart
+                    className={`w-[18px] h-[18px] ${isWishlisted ? 'fill-[#7A232E] text-[#7A232E]' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {/* Caption overlay on desktop only (mobile shows crisp title right below the image) */}
+                <div className="hidden md:block absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
                   <p className="text-xs opacity-90 mb-1">
                     {selectedSari.fabric} · {selectedSari.occasion}
                   </p>
@@ -603,10 +622,10 @@ export function VirtualTryOnStudio({
         </div>
 
         {/* Right: Full Sari Details + Picker + Drape Controls + Styling Advice */}
-        <div className="lg:col-span-6 space-y-8">
-          {/* Complete Sari Details */}
-          <div className="bg-white border border-[#1F1D1B]/10 p-5 sm:p-7">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6B655E] mb-2">
+        <div className="lg:col-span-6 space-y-6 lg:space-y-8">
+          {/* Complete Sari Details (seamless open layout on mobile, framed card on md+) */}
+          <div className="md:bg-white md:border md:border-[#1F1D1B]/10 md:p-7">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] md:text-xs text-[#6B655E] mb-1.5 md:mb-2">
               <span>{selectedSari.style}</span>
               <span aria-hidden="true">·</span>
               <span>{selectedSari.fabric}</span>
@@ -616,12 +635,53 @@ export function VirtualTryOnStudio({
               <span className="font-mono">{selectedSari.sku}</span>
             </div>
 
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1F1D1B] leading-tight mb-1.5">
-              {selectedSari.name}
-            </h2>
-            <p className="text-sm text-[#6B655E] mb-4">{selectedSari.subtitle}</p>
+            <div className="flex items-start justify-between gap-3 mb-1">
+              <h2 className="font-serif text-[26px] leading-[1.15] sm:text-4xl font-semibold text-[#1F1D1B]">
+                {selectedSari.name}
+              </h2>
+              <span className="md:hidden font-mono text-lg font-medium text-[#1F1D1B] tabular-nums shrink-0 pt-0.5">
+                {formatINR(selectedSari.price)}
+              </span>
+            </div>
+            <p className="text-xs md:text-sm text-[#6B655E] mb-3.5 md:mb-4">
+              {selectedSari.subtitle}
+            </p>
 
-            <div className="flex items-baseline justify-between border-y border-[#1F1D1B]/10 py-3.5 mb-5">
+            {/* Mobile compact stock + CTA right above the fold */}
+            <div className="md:hidden space-y-2 pb-4 mb-4 border-b border-[#1F1D1B]/10">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className={inStock ? 'text-[#3F3A35]' : 'text-[#7A232E] font-medium'}>
+                  {inStock ? `${selectedSari.stock} ready to ship` : 'Currently sold out'}
+                </span>
+                <span className="text-[#6B655E]">
+                  {selectedSari.price >= FREE_SHIPPING_THRESHOLD
+                    ? 'Free insured shipping'
+                    : 'Insured delivery'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={!inStock}
+                  onClick={() => onBuyNow(selectedSari)}
+                  className="min-h-[44px] py-2.5 px-3 bg-[#7A232E] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                  {inStock ? 'Buy Now' : 'Sold Out'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!inStock}
+                  onClick={() => onAddToBag(selectedSari)}
+                  className="min-h-[44px] py-2.5 px-3 bg-[#1F1D1B] text-[#FAF9F7] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#7A232E] disabled:bg-[#B8B1A8] active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                  {inStock ? 'Add to Bag' : 'Unavailable'}
+                </button>
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-baseline justify-between border-y border-[#1F1D1B]/10 py-3.5 mb-5">
               <span className="font-mono text-xl font-medium text-[#1F1D1B] tabular-nums">
                 {formatINR(selectedSari.price)}
               </span>
@@ -678,7 +738,7 @@ export function VirtualTryOnStudio({
               </div>
             </dl>
 
-            <div className="space-y-2.5">
+            <div className="hidden md:block space-y-2.5">
               <button
                 type="button"
                 disabled={!inStock}
@@ -716,7 +776,7 @@ export function VirtualTryOnStudio({
                 </button>
               </div>
             </div>
-            <p className="text-[11px] text-[#6B655E] mt-3">
+            <p className="hidden md:block text-[11px] text-[#6B655E] mt-3">
               Insured delivery across India · Complimentary shipping above{' '}
               {formatINR(FREE_SHIPPING_THRESHOLD)}
             </p>
@@ -732,7 +792,7 @@ export function VirtualTryOnStudio({
                 {saris.length} styles
               </span>
             </div>
-            <div className="flex sm:grid sm:grid-cols-6 gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
+            <div className="flex -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-6 gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
               {saris.map((sari) => {
                 const active = sari.id === selectedSari.id;
                 return (
@@ -773,7 +833,7 @@ export function VirtualTryOnStudio({
             <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] mb-3">
               2. Drape Style
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               {DRAPE_STYLES.map((style) => {
                 const active = drapeStyle === style.id;
                 return (

@@ -18,13 +18,13 @@ export function BrandLogo({ size = 'sm', className = '' }: BrandLogoProps) {
 
   return (
     <span
-      className={`inline-flex items-center justify-center overflow-hidden shrink-0 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center overflow-hidden shrink-0 mix-blend-multiply ${sizeClass} ${className}`}
     >
       <img
         src={BRAND_LOGO_URL}
         alt="KARUJA SAREE EMPORIUM handcrafted logo"
         referrerPolicy="no-referrer"
-        className="w-full h-full object-cover object-center scale-[1.14] mix-blend-multiply select-none"
+        className="w-full h-full object-cover object-center scale-[1.14] select-none"
       />
     </span>
   );
