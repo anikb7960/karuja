@@ -25,7 +25,7 @@ import { VirtualTryOnStudio } from './components/VirtualTryOnStudio';
 import { WeaverProvenanceModal } from './components/WeaverProvenanceModal';
 import { useAuth } from './context/AuthContext';
 import { HERO_IMAGE, STARTER_REVIEWS, STARTER_SARIS } from './data/catalog';
-import { db, handleFirestoreError } from './lib/firebase';
+import { db, handleFirestoreError, isOfflineError } from './lib/firebase';
 import {
   FLAT_SHIPPING_FEE,
   formatINR,
@@ -198,7 +198,11 @@ export default function App() {
       const wishSnap = await getDocs(wishQuery);
       setWishlist(wishSnap.docs.map((d) => d.data() as WishlistItem));
     } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/wishlist`);
+      if (isOfflineError(error)) {
+        console.warn('Firestore unavailable while loading wishlist:', error);
+      } else {
+        handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/wishlist`);
+      }
     }
 
     try {
@@ -214,7 +218,11 @@ export default function App() {
       }));
       setSavedAddresses(loadedAddresses);
     } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/addresses`);
+      if (isOfflineError(error)) {
+        console.warn('Firestore unavailable while loading saved addresses:', error);
+      } else {
+        handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/addresses`);
+      }
     }
 
     try {
@@ -236,11 +244,16 @@ export default function App() {
         setAdminOrders([]);
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'orders');
+      if (isOfflineError(error)) {
+        console.warn('Firestore unavailable while loading orders:', error);
+        showToast('Connection to store backend timed out. Check your internet and retry.');
+      } else {
+        handleFirestoreError(error, OperationType.LIST, 'orders');
+      }
     } finally {
       setOrdersLoading(false);
     }
-  }, [user, isAdmin]);
+  }, [user, isAdmin, showToast]);
 
   useEffect(() => {
     if (!authReady) return;
