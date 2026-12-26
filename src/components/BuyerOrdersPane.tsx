@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, LogOut, Package, ShoppingBag, Trash2, Truck } from 'lucide-react';
+import { Heart, LogOut, MessageSquareQuote, Package, ShoppingBag, Trash2, Truck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   formatINR,
@@ -20,8 +20,9 @@ interface BuyerOrdersPaneProps {
   onRemoveWishlist: (sariId: string) => Promise<void>;
   onTryOn: (sari: Sari) => void;
   onOpenReviewForSari: (sariId: string) => void;
-  activeTab?: 'orders' | 'wishlist';
-  onTabChange?: (tab: 'orders' | 'wishlist') => void;
+  onOpenReviews?: () => void;
+  activeTab?: 'orders' | 'wishlist' | 'account';
+  onTabChange?: (tab: 'orders' | 'wishlist' | 'account') => void;
 }
 
 export function BuyerOrdersPane({
@@ -33,13 +34,14 @@ export function BuyerOrdersPane({
   onRemoveWishlist,
   onTryOn,
   onOpenReviewForSari,
+  onOpenReviews,
   activeTab,
   onTabChange,
 }: BuyerOrdersPaneProps) {
   const { user, signInWithGoogle, logOut, authError } = useAuth();
-  const [internalTab, setInternalTab] = useState<'orders' | 'wishlist'>('orders');
+  const [internalTab, setInternalTab] = useState<'orders' | 'wishlist' | 'account'>('orders');
   const tab = activeTab ?? internalTab;
-  const setTab = (next: 'orders' | 'wishlist') => {
+  const setTab = (next: 'orders' | 'wishlist' | 'account') => {
     setInternalTab(next);
     onTabChange?.(next);
   };
@@ -69,50 +71,64 @@ export function BuyerOrdersPane({
 
   return (
     <section className="max-w-6xl mx-auto px-4 md:px-6 py-8 md:py-12 lg:py-16">
-      {/* Account header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 border-b border-[#1F1D1B]/10 pb-6 md:pb-8 mb-6 md:mb-8">
-        <div>
-          <p className="text-xs text-[#6B655E] mb-1.5">Buyer Pane</p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1F1D1B]">
-            {user.displayName || 'Welcome back'}
-          </h1>
-          <p className="text-xs text-[#6B655E] mt-1">{user.email}</p>
+      {/* Account header (hidden on Wishlist tab) */}
+      {tab !== 'wishlist' && (
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 border-b border-[#1F1D1B]/10 pb-6 md:pb-8 mb-6 md:mb-8">
+          <div>
+            <p className="text-xs text-[#6B655E] mb-1.5">Buyer Pane</p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1F1D1B]">
+              {user.displayName || 'Welcome back'}
+            </h1>
+            <p className="text-xs text-[#6B655E] mt-1">{user.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void logOut()}
+            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors self-start sm:self-auto cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            Sign Out
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void logOut()}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors self-start sm:self-auto cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-          Sign Out
-        </button>
-      </div>
+      )}
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-full sm:w-fit mb-8 md:mb-10">
+      <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-full sm:w-fit mb-8 md:mb-10">
         <button
           type="button"
           onClick={() => setTab('orders')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
             tab === 'orders'
               ? 'bg-white text-[#1F1D1B] shadow-xs'
               : 'text-[#6B655E] hover:text-[#1F1D1B]'
           }`}
         >
-          <Package className="w-3.5 h-3.5" aria-hidden="true" />
-          My Orders ({orders.length})
+          <Package className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          Orders ({orders.length})
         </button>
         <button
           type="button"
           onClick={() => setTab('wishlist')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
             tab === 'wishlist'
               ? 'bg-white text-[#1F1D1B] shadow-xs'
               : 'text-[#6B655E] hover:text-[#1F1D1B]'
           }`}
         >
-          <Heart className="w-3.5 h-3.5" aria-hidden="true" />
+          <Heart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           Wishlist ({wishlist.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('account')}
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            tab === 'account'
+              ? 'bg-white text-[#1F1D1B] shadow-xs'
+              : 'text-[#6B655E] hover:text-[#1F1D1B]'
+          }`}
+        >
+          <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          Account
         </button>
       </div>
 
@@ -287,6 +303,95 @@ export function BuyerOrdersPane({
               })}
             </div>
           )}
+        </div>
+      )}
+      {tab === 'account' && (
+        <div className="max-w-2xl space-y-6">
+          <div className="bg-white border border-[#1F1D1B]/10 p-6 sm:p-8 flex items-center gap-4">
+            {user.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt={user.displayName || 'Account avatar'}
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 rounded-full object-cover border border-[#1F1D1B]/10 shrink-0"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-full bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center font-serif text-2xl font-semibold text-[#7A232E] shrink-0">
+                {(user.displayName || user.email || 'K').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs text-[#6B655E]">Verified Google Account</p>
+              <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] truncate">
+                {user.displayName || 'Valued Guest'}
+              </h2>
+              <p className="text-xs text-[#3F3A35] truncate mt-0.5">{user.email}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-px bg-[#1F1D1B]/10 border border-[#1F1D1B]/10">
+            <div className="bg-white p-5">
+              <p className="text-xs text-[#6B655E] mb-1">Orders Placed</p>
+              <p className="font-mono text-2xl font-medium text-[#1F1D1B] tabular-nums">
+                {orders.length}
+              </p>
+            </div>
+            <div className="bg-white p-5">
+              <p className="text-xs text-[#6B655E] mb-1">Saved Drapes</p>
+              <p className="font-mono text-2xl font-medium text-[#1F1D1B] tabular-nums">
+                {wishlist.length}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#1F1D1B]/10 divide-y divide-[#1F1D1B]/10">
+            <button
+              type="button"
+              onClick={() => setTab('orders')}
+              className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between text-left hover:bg-[#FAF9F7] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-3 text-sm font-medium text-[#1F1D1B]">
+                <Package className="w-4 h-4 text-[#6B655E]" aria-hidden="true" />
+                Order History &amp; Tracking
+              </span>
+              <span className="font-mono text-xs text-[#6B655E] tabular-nums">{orders.length}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('wishlist')}
+              className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between text-left hover:bg-[#FAF9F7] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-3 text-sm font-medium text-[#1F1D1B]">
+                <Heart className="w-4 h-4 text-[#6B655E]" aria-hidden="true" />
+                Saved Wishlist
+              </span>
+              <span className="font-mono text-xs text-[#6B655E] tabular-nums">{wishlist.length}</span>
+            </button>
+
+            {onOpenReviews && (
+              <button
+                type="button"
+                onClick={onOpenReviews}
+                className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between text-left hover:bg-[#FAF9F7] transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-3 text-sm font-medium text-[#1F1D1B]">
+                  <MessageSquareQuote className="w-4 h-4 text-[#6B655E]" aria-hidden="true" />
+                  Customer Reviews
+                </span>
+                <span className="text-xs text-[#7A232E]">View</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void logOut()}
+              className="w-full min-h-[52px] px-5 py-3 flex items-center gap-3 text-left text-sm font-medium text-[#7A232E] hover:bg-[#7A232E]/5 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              Sign Out of Google Account
+            </button>
+          </div>
         </div>
       )}
     </section>

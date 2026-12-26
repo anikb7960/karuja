@@ -1160,6 +1160,7 @@ export default function App() {
             }}
             onTryOn={openTryOnWithSari}
             onOpenReviewForSari={openReviewForSari}
+            onOpenReviews={() => handleNavigate('collection', 'reviews-section')}
             activeTab={buyerTab}
             onTabChange={setBuyerTab}
           />

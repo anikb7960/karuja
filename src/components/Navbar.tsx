@@ -9,12 +9,13 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { AppView } from '../types';
 
 export type AdminTab = 'orders' | 'catalog';
-export type BuyerTab = 'orders' | 'wishlist';
+export type BuyerTab = 'orders' | 'wishlist' | 'account';
 
 interface NavbarProps {
   activeView: AppView;
@@ -130,11 +131,11 @@ export function Navbar({
             onPress: () => onSelectBuyerTab('orders'),
           },
           {
-            id: 'user-reviews',
-            label: 'Reviews',
-            icon: MessageSquareQuote,
-            isActive: false,
-            onPress: () => onNavigate('collection', 'reviews-section'),
+            id: 'user-account',
+            label: 'Account',
+            icon: User,
+            isActive: activeView === 'orders' && buyerTab === 'account',
+            onPress: () => onSelectBuyerTab('account'),
           },
         ]
       : [
