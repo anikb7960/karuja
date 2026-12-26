@@ -1,7 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Check,
   Edit3,
+  Eye,
+  EyeOff,
+  LogOut,
   Plus,
   Printer,
   ShieldCheck,
@@ -43,6 +46,10 @@ interface AdminDashboardProps {
     orderId: string,
     payload: { status: OrderStatus; courierName: string; trackingNumber: string }
   ) => Promise<void>;
+  activeTab?: 'orders' | 'catalog';
+  onTabChange?: (tab: 'orders' | 'catalog') => void;
+  openAddSariRequest?: boolean;
+  onClearAddSariRequest?: () => void;
 }
 
 const EMPTY_SARI_FORM = {
@@ -103,12 +110,42 @@ export function AdminDashboard({
   onDeleteSari,
   onMarkLabelPrinted,
   onUpdateOrderFulfillment,
+  activeTab,
+  onTabChange,
+  openAddSariRequest = false,
+  onClearAddSariRequest,
 }: AdminDashboardProps) {
-  const { user, isAdmin, signInWithGoogle, logOut } = useAuth();
-  const [tab, setTab] = useState<'orders' | 'catalog'>('orders');
+  const {
+    user,
+    isAdmin,
+    signInWithGoogle,
+    logOut,
+    adminSession,
+    adminAuthReady,
+    adminConfigured,
+    adminAuthError,
+    clearAdminAuthError,
+    adminSignIn,
+    adminSetup,
+    adminLogOut,
+  } = useAuth();
+  const [internalTab, setInternalTab] = useState<'orders' | 'catalog'>('orders');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: 'orders' | 'catalog') => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+
+  // Admin credential form state
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [localAuthError, setLocalAuthError] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Listing form state
   const [formOpen, setFormOpen] = useState(false);
@@ -126,40 +163,197 @@ export function AdminDashboard({
   const [trackingNumber, setTrackingNumber] = useState('');
   const [dispatching, setDispatching] = useState(false);
 
-  if (!user || !isAdmin) {
+  // Open new sari form when triggered from the mobile admin bottom bar
+  useEffect(() => {
+    if (openAddSariRequest && adminSession) {
+      setEditingId(null);
+      setFormState({
+        ...EMPTY_SARI_FORM,
+        sku: `KL-NEW-${String(saris.length + 1).padStart(2, '0')}`,
+      });
+      setErrorMessage(null);
+      setFormOpen(true);
+      onClearAddSariRequest?.();
+    }
+  }, [openAddSariRequest, adminSession, saris.length, onClearAddSariRequest]);
+
+  const handleAdminAuthSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLocalAuthError(null);
+    clearAdminAuthError();
+
+    const cleanUser = adminUsername.trim();
+    if (!cleanUser || !adminPassword) {
+      setLocalAuthError('Please enter both username and password.');
+      return;
+    }
+
+    if (!adminConfigured) {
+      if (cleanUser.length < 3) {
+        setLocalAuthError('Username must be at least 3 characters.');
+        return;
+      }
+      if (adminPassword.length < 8) {
+        setLocalAuthError('Password must be at least 8 characters.');
+        return;
+      }
+      if (adminPassword !== confirmPassword) {
+        setLocalAuthError('Passwords do not match.');
+        return;
+      }
+      setAuthSubmitting(true);
+      const ok = await adminSetup(cleanUser, adminPassword);
+      setAuthSubmitting(false);
+      if (ok) {
+        setAdminPassword('');
+        setConfirmPassword('');
+      }
+      return;
+    }
+
+    setAuthSubmitting(true);
+    const ok = await adminSignIn(cleanUser, adminPassword);
+    setAuthSubmitting(false);
+    if (ok) {
+      setAdminPassword('');
+    }
+  };
+
+  if (!adminAuthReady) {
     return (
-      <section className="max-w-3xl mx-auto px-6 py-24 text-center">
-        <div className="w-12 h-12 mx-auto mb-5 bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center text-[#7A232E]">
-          <ShieldCheck className="w-5 h-5" />
+      <section className="max-w-md mx-auto px-4 md:px-6 py-24 text-center">
+        <p className="text-sm text-[#6B655E]">Checking administrator session…</p>
+      </section>
+    );
+  }
+
+  if (!adminSession) {
+    const displayedError = localAuthError || adminAuthError;
+    const isFirstRunSetup = !adminConfigured;
+
+    return (
+      <section className="max-w-md mx-auto px-4 md:px-6 py-16 md:py-24">
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 mx-auto mb-5 bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center text-[#7A232E]">
+            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p className="text-xs text-[#6B655E] mb-2">
+            {isFirstRunSetup ? 'First-Time Admin Setup' : 'Store Administration'}
+          </p>
+          <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B] mb-3">
+            {isFirstRunSetup ? 'Claim Admin Account' : 'Admin Sign In'}
+          </h1>
+          <p className="text-sm text-[#6B655E] leading-relaxed">
+            {isFirstRunSetup
+              ? 'Create your admin username and password to secure the fulfillment console. You can also set ADMIN_USERNAME and ADMIN_PASSWORD in environment secrets.'
+              : 'Sign in with your administrator username and password to manage sari listings, print labels, and dispatch orders.'}
+          </p>
         </div>
-        <p className="text-xs text-[#6B655E] mb-2">Store Administration</p>
-        <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B] mb-4">
-          Admin Fulfillment Console
-        </h1>
-        <p className="text-sm text-[#6B655E] leading-relaxed max-w-md mx-auto mb-6">
-          {user
-            ? `Signed in as ${user.email}. Customer orders and catalog management require verified administrator access (${ADMIN_EMAIL}).`
-            : `Sign in with the verified store administrator account (${ADMIN_EMAIL}) to list saris, review buyer orders, print shipping labels, and dispatch shipments.`}
-        </p>
-        <div className="flex items-center justify-center gap-3">
-          {!user ? (
-            <button
-              type="button"
-              onClick={() => void signInWithGoogle()}
-              className="px-7 py-3.5 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors cursor-pointer"
+
+        <form
+          onSubmit={(e) => void handleAdminAuthSubmit(e)}
+          className="bg-white border border-[#1F1D1B]/10 p-6 sm:p-8 space-y-5"
+        >
+          <div>
+            <label
+              htmlFor="admin-username"
+              className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
             >
-              Sign in as Admin
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void logOut()}
-              className="px-6 py-3 text-sm font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] cursor-pointer"
+              Username
+            </label>
+            <input
+              id="admin-username"
+              type="text"
+              required
+              autoComplete="username"
+              maxLength={40}
+              value={adminUsername}
+              onChange={(e) => setAdminUsername(e.target.value)}
+              placeholder={isFirstRunSetup ? 'Choose an admin username' : 'Enter username'}
+              className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="admin-password"
+              className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
             >
-              Switch Account
-            </button>
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete={isFirstRunSetup ? 'new-password' : 'current-password'}
+                maxLength={128}
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder={isFirstRunSetup ? 'Minimum 8 characters' : 'Enter password'}
+                className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-0 top-0 bottom-0 w-11 flex items-center justify-center text-[#6B655E] hover:text-[#1F1D1B] cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {isFirstRunSetup && (
+            <div>
+              <label
+                htmlFor="admin-confirm-password"
+                className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
+              >
+                Confirm Password
+              </label>
+              <input
+                id="admin-confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                maxLength={128}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
+              />
+            </div>
           )}
-        </div>
+
+          {displayedError && (
+            <p role="alert" className="text-xs text-[#7A232E] leading-relaxed">
+              {displayedError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={authSubmitting}
+            className="w-full min-h-[46px] px-6 py-3 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] transition-colors cursor-pointer"
+          >
+            {authSubmitting
+              ? isFirstRunSetup
+                ? 'Saving Credentials…'
+                : 'Signing In…'
+              : isFirstRunSetup
+                ? 'Create Admin & Continue'
+                : 'Sign In to Admin'}
+          </button>
+
+          <p className="text-[11px] text-[#6B655E] text-center pt-1 leading-relaxed">
+            Shoppers sign in separately with a Google account under My Orders or Checkout.
+          </p>
+        </form>
       </section>
     );
   }
@@ -211,6 +405,13 @@ export function AdminDashboard({
     setErrorMessage(null);
     setStatusMessage(null);
 
+    if (!isAdmin) {
+      setErrorMessage(
+        `Please link the store database (${ADMIN_EMAIL}) using the notice above before publishing or editing sari listings.`
+      );
+      return;
+    }
+
     if (formState.name.trim().length < 2) {
       setErrorMessage('Sari name must be at least 2 characters.');
       return;
@@ -261,7 +462,7 @@ export function AdminDashboard({
 
   const handleOpenLabel = async (order: Order) => {
     setLabelOrder(order);
-    if (!order.labelPrinted) {
+    if (!order.labelPrinted && isAdmin) {
       try {
         await onMarkLabelPrinted(order.id);
       } catch (err) {
@@ -286,6 +487,12 @@ export function AdminDashboard({
   const handleDispatchSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!dispatchOrder) return;
+    if (!isAdmin) {
+      setErrorMessage(
+        `Please link the store database (${ADMIN_EMAIL}) using the notice above before updating order fulfillment.`
+      );
+      return;
+    }
     setDispatching(true);
     setErrorMessage(null);
     setStatusMessage(null);
@@ -321,22 +528,25 @@ export function AdminDashboard({
   return (
     <section className="max-w-7xl mx-auto px-6 py-12 lg:py-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#1F1D1B]/10 pb-8 mb-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#1F1D1B]/10 pb-8 mb-6">
         <div>
           <p className="text-xs text-[#6B655E] mb-1.5">Admin Pane</p>
           <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B]">
             Catalog &amp; Fulfillment
           </h1>
-          <p className="text-xs text-[#6B655E] mt-1">Signed in as {user.email}</p>
+          <p className="text-xs text-[#6B655E] mt-1">
+            Admin: <span className="font-medium text-[#1F1D1B]">{adminSession.username}</span>
+            {isAdmin ? ` · Database synced (${user?.email})` : ' · Local session active'}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {!hasCloudSaris && (
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          {!hasCloudSaris && isAdmin && (
             <button
               type="button"
               disabled={seeding}
               onClick={() => void handleSeed()}
-              className="px-4 py-2.5 text-xs font-medium border border-[#7A232E] text-[#7A232E] hover:bg-[#7A232E]/5 cursor-pointer"
+              className="min-h-[40px] px-4 py-2 text-xs font-medium border border-[#7A232E] text-[#7A232E] hover:bg-[#7A232E]/5 cursor-pointer"
             >
               {seeding ? 'Publishing…' : 'Publish Starter Catalog'}
             </button>
@@ -344,13 +554,45 @@ export function AdminDashboard({
           <button
             type="button"
             onClick={openNewSariForm}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 text-xs font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             Add Sari Listing
           </button>
+          <button
+            type="button"
+            onClick={() => void adminLogOut()}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            Sign Out
+          </button>
         </div>
       </div>
+
+      {/* Database Sync Notice when browser is not connected to verified store owner */}
+      {!isAdmin && (
+        <div className="mb-8 p-4 bg-[#F3F1ED] border border-[#1F1D1B]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-[#3F3A35] leading-relaxed">
+            {user
+              ? `Storefront session is currently ${user.email}. To sync live cloud orders and publish catalog edits, switch the database link to ${ADMIN_EMAIL}.`
+              : `Connect the verified store owner account (${ADMIN_EMAIL}) to sync live Firestore orders, update dispatch tracking, and publish catalog changes.`}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (user) {
+                void logOut();
+              } else {
+                void signInWithGoogle();
+              }
+            }}
+            className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {user ? 'Disconnect Customer Session' : 'Link Store Database'}
+          </button>
+        </div>
+      )}
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[#1F1D1B]/10 border border-[#1F1D1B]/10 mb-10">
@@ -393,7 +635,7 @@ export function AdminDashboard({
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-fit mb-8">
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-full sm:w-fit mb-6 md:mb-8">
         <button
           type="button"
           onClick={() => setTab('orders')}
@@ -418,13 +660,15 @@ export function AdminDashboard({
         </button>
       </div>
 
-      {/* Tab 1: Orders & Dispatch Table */}
+      {/* Tab 1: Orders & Dispatch (Mobile Cards + Desktop Table) */}
       {tab === 'orders' && (
-        <div className="bg-white border border-[#1F1D1B]/10 overflow-x-auto">
+        <div className="bg-transparent md:bg-white md:border md:border-[#1F1D1B]/10">
           {ordersLoading ? (
-            <p className="p-8 text-sm text-[#6B655E]">Loading customer orders…</p>
+            <p className="p-8 text-sm text-[#6B655E] bg-white border border-[#1F1D1B]/10 md:border-0">
+              Loading customer orders…
+            </p>
           ) : orders.length === 0 ? (
-            <div className="p-12 text-center">
+            <div className="p-10 md:p-12 text-center bg-white border border-[#1F1D1B]/10 md:border-0">
               <p className="font-serif text-2xl text-[#1F1D1B] mb-2">No orders placed yet</p>
               <p className="text-sm text-[#6B655E]">
                 Customer purchases will appear here with buyer address, printable shipping labels,
@@ -432,80 +676,154 @@ export function AdminDashboard({
               </p>
             </div>
           ) : (
-            <table className="w-full text-left text-xs min-w-[900px]">
-              <thead className="border-b border-[#1F1D1B]/10 bg-[#F3F1ED] text-[#6B655E]">
-                <tr>
-                  <th className="py-3.5 px-4 font-medium">Order</th>
-                  <th className="py-3.5 px-4 font-medium">Buyer &amp; Shipping</th>
-                  <th className="py-3.5 px-4 font-medium">Items</th>
-                  <th className="py-3.5 px-4 font-medium text-right">Total</th>
-                  <th className="py-3.5 px-4 font-medium">Status</th>
-                  <th className="py-3.5 px-4 font-medium">Label</th>
-                  <th className="py-3.5 px-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1F1D1B]/10">
+            <>
+              {/* Mobile Order Cards (< md) */}
+              <div className="md:hidden space-y-4">
                 {orders.map((order) => (
-                  <tr key={order.id} className="align-top hover:bg-[#FAF9F7]">
-                    <td className="py-4 px-4">
-                      <p className="font-mono font-medium text-[#1F1D1B]">{order.orderNumber}</p>
-                      <p className="text-[#6B655E] mt-0.5">{formatOrderDate(order.createdAt)}</p>
-                    </td>
-                    <td className="py-4 px-4 max-w-[240px]">
-                      <p className="font-medium text-[#1F1D1B]">{order.buyerName}</p>
-                      <p className="text-[#6B655E] mt-0.5">{order.phone}</p>
-                      <p className="text-[#6B655E] mt-0.5 leading-snug">
+                  <article
+                    key={`m-${order.id}`}
+                    className="bg-white border border-[#1F1D1B]/10 p-4 space-y-3.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#1F1D1B]/10">
+                      <div>
+                        <p className="font-mono font-medium text-[#1F1D1B]">{order.orderNumber}</p>
+                        <p className="text-[#6B655E] mt-0.5">{formatOrderDate(order.createdAt)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-semibold text-[#1F1D1B] tabular-nums">
+                          {formatINR(order.total)}
+                        </p>
+                        <p className="text-[#6B655E]">
+                          {order.status} · {order.labelPrinted ? 'Printed' : 'Label pending'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[#1F1D1B]">{order.buyerName}</p>
+                      <a
+                        href={`tel:${order.phone}`}
+                        className="font-mono text-[#7A232E] underline underline-offset-2 inline-block"
+                      >
+                        {order.phone}
+                      </a>
+                      <p className="text-[#6B655E] leading-snug">
                         {order.shippingAddress}, {order.city} {order.postalCode}
                       </p>
-                    </td>
-                    <td className="py-4 px-4">
+                    </div>
+
+                    <div className="pt-2 border-t border-[#1F1D1B]/10 space-y-1">
                       {order.items.map((item) => (
-                        <p key={item.sariId} className="text-[#1F1D1B] whitespace-nowrap">
+                        <p key={item.sariId} className="text-[#1F1D1B]">
                           {item.quantity}× {item.name}
                         </p>
                       ))}
-                      <p className="text-[#6B655E] mt-0.5">
+                      <p className="text-[#6B655E]">
                         {order.paymentMethod} · {order.paymentStatus}
+                        {order.trackingNumber ? ` · AWB ${order.trackingNumber}` : ''}
                       </p>
-                    </td>
-                    <td className="py-4 px-4 text-right font-mono font-medium text-[#1F1D1B] tabular-nums">
-                      {formatINR(order.total)}
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="font-medium text-[#1F1D1B]">{order.status}</p>
-                      {order.trackingNumber && (
-                        <p className="font-mono text-[11px] text-[#6B655E] mt-0.5">
-                          {order.trackingNumber}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-4 px-4 text-[#6B655E]">
-                      {order.labelPrinted ? 'Printed' : 'Pending'}
-                    </td>
-                    <td className="py-4 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenLabel(order)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] whitespace-nowrap cursor-pointer"
-                        >
-                          <Printer className="w-3 h-3" aria-hidden="true" />
-                          Print Label
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDispatch(order)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F1D1B] text-white hover:bg-[#7A232E] whitespace-nowrap cursor-pointer"
-                        >
-                          <Truck className="w-3 h-3" aria-hidden="true" />
-                          Dispatch
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenLabel(order)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 border border-[#1F1D1B]/20 text-[#1F1D1B] font-medium hover:bg-[#F3F1ED] cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                        Print Label
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDispatch(order)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 bg-[#1F1D1B] text-white font-medium hover:bg-[#7A232E] cursor-pointer"
+                      >
+                        <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+                        Dispatch
+                      </button>
+                    </div>
+                  </article>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop Orders Table (md+) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[900px]">
+                  <thead className="border-b border-[#1F1D1B]/10 bg-[#F3F1ED] text-[#6B655E]">
+                    <tr>
+                      <th className="py-3.5 px-4 font-medium">Order</th>
+                      <th className="py-3.5 px-4 font-medium">Buyer &amp; Shipping</th>
+                      <th className="py-3.5 px-4 font-medium">Items</th>
+                      <th className="py-3.5 px-4 font-medium text-right">Total</th>
+                      <th className="py-3.5 px-4 font-medium">Status</th>
+                      <th className="py-3.5 px-4 font-medium">Label</th>
+                      <th className="py-3.5 px-4 font-medium text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1F1D1B]/10">
+                    {orders.map((order) => (
+                      <tr key={order.id} className="align-top hover:bg-[#FAF9F7]">
+                        <td className="py-4 px-4">
+                          <p className="font-mono font-medium text-[#1F1D1B]">{order.orderNumber}</p>
+                          <p className="text-[#6B655E] mt-0.5">{formatOrderDate(order.createdAt)}</p>
+                        </td>
+                        <td className="py-4 px-4 max-w-[240px]">
+                          <p className="font-medium text-[#1F1D1B]">{order.buyerName}</p>
+                          <p className="text-[#6B655E] mt-0.5">{order.phone}</p>
+                          <p className="text-[#6B655E] mt-0.5 leading-snug">
+                            {order.shippingAddress}, {order.city} {order.postalCode}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4">
+                          {order.items.map((item) => (
+                            <p key={item.sariId} className="text-[#1F1D1B] whitespace-nowrap">
+                              {item.quantity}× {item.name}
+                            </p>
+                          ))}
+                          <p className="text-[#6B655E] mt-0.5">
+                            {order.paymentMethod} · {order.paymentStatus}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4 text-right font-mono font-medium text-[#1F1D1B] tabular-nums">
+                          {formatINR(order.total)}
+                        </td>
+                        <td className="py-4 px-4">
+                          <p className="font-medium text-[#1F1D1B]">{order.status}</p>
+                          {order.trackingNumber && (
+                            <p className="font-mono text-[11px] text-[#6B655E] mt-0.5">
+                              {order.trackingNumber}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-[#6B655E]">
+                          {order.labelPrinted ? 'Printed' : 'Pending'}
+                        </td>
+                        <td className="py-4 px-4 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenLabel(order)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] whitespace-nowrap cursor-pointer"
+                            >
+                              <Printer className="w-3 h-3" aria-hidden="true" />
+                              Print Label
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDispatch(order)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F1D1B] text-white hover:bg-[#7A232E] whitespace-nowrap cursor-pointer"
+                            >
+                              <Truck className="w-3 h-3" aria-hidden="true" />
+                              Dispatch
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

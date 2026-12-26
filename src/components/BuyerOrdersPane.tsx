@@ -20,6 +20,8 @@ interface BuyerOrdersPaneProps {
   onRemoveWishlist: (sariId: string) => Promise<void>;
   onTryOn: (sari: Sari) => void;
   onOpenReviewForSari: (sariId: string) => void;
+  activeTab?: 'orders' | 'wishlist';
+  onTabChange?: (tab: 'orders' | 'wishlist') => void;
 }
 
 export function BuyerOrdersPane({
@@ -31,20 +33,27 @@ export function BuyerOrdersPane({
   onRemoveWishlist,
   onTryOn,
   onOpenReviewForSari,
+  activeTab,
+  onTabChange,
 }: BuyerOrdersPaneProps) {
   const { user, signInWithGoogle, logOut, authError } = useAuth();
-  const [tab, setTab] = useState<'orders' | 'wishlist'>('orders');
+  const [internalTab, setInternalTab] = useState<'orders' | 'wishlist'>('orders');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: 'orders' | 'wishlist') => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
 
   if (!user) {
     return (
       <section className="max-w-3xl mx-auto px-6 py-24 text-center">
-        <p className="text-xs text-[#6B655E] mb-2">Customer Account</p>
+        <p className="text-xs text-[#6B655E] mb-2">Customer Sign-In · Google Account Only</p>
         <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B] mb-4">
           Orders &amp; Saved Drapes
         </h1>
         <p className="text-sm text-[#6B655E] leading-relaxed max-w-md mx-auto mb-8">
-          Sign in with your Google account to view purchased saris, track dispatch and courier
-          numbers, and manage your private wishlist across devices.
+          Customers sign in with a Google account to view purchased saris, track dispatch and
+          courier numbers, and manage a private wishlist across devices.
         </p>
         <button
           type="button"
@@ -59,12 +68,12 @@ export function BuyerOrdersPane({
   }
 
   return (
-    <section className="max-w-6xl mx-auto px-6 py-12 lg:py-16">
+    <section className="max-w-6xl mx-auto px-4 md:px-6 py-8 md:py-12 lg:py-16">
       {/* Account header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-[#1F1D1B]/10 pb-8 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 border-b border-[#1F1D1B]/10 pb-6 md:pb-8 mb-6 md:mb-8">
         <div>
           <p className="text-xs text-[#6B655E] mb-1.5">Buyer Pane</p>
-          <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B]">
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1F1D1B]">
             {user.displayName || 'Welcome back'}
           </h1>
           <p className="text-xs text-[#6B655E] mt-1">{user.email}</p>
@@ -72,7 +81,7 @@ export function BuyerOrdersPane({
         <button
           type="button"
           onClick={() => void logOut()}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors self-start sm:self-auto cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
           Sign Out
@@ -80,7 +89,7 @@ export function BuyerOrdersPane({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-fit mb-10">
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10 w-full sm:w-fit mb-8 md:mb-10">
         <button
           type="button"
           onClick={() => setTab('orders')}
@@ -224,7 +233,7 @@ export function BuyerOrdersPane({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
               {wishlist.map((item) => {
                 const liveSari = saris.find((s) => s.id === item.sariId);
                 return (

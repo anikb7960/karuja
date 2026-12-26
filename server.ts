@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import express from 'express';
+import crypto from 'crypto';
+import express, { type Request } from 'express';
 import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -11,6 +12,119 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+
+// ---------------------------------------------------------------------------
+// Server-side Admin Authentication (Username + Password only)
+// ---------------------------------------------------------------------------
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_FAILED_ATTEMPTS = 8;
+
+interface ClaimedAdmin {
+  username: string;
+  salt: string;
+  hash: string;
+}
+
+interface AdminSession {
+  username: string;
+  expiresAt: number;
+}
+
+let claimedAdmin: ClaimedAdmin | null = null;
+const adminSessions = new Map<string, AdminSession>();
+const failedLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function getEnvAdminCredentials(): { username: string; password: string } | null {
+  const rawPassword = process.env.ADMIN_PASSWORD?.trim() || '';
+  if (!rawPassword || rawPassword === 'MY_ADMIN_PASSWORD') {
+    return null;
+  }
+  const rawUsername = process.env.ADMIN_USERNAME?.trim() || '';
+  const username = rawUsername && rawUsername !== 'MY_ADMIN_USERNAME' ? rawUsername : 'admin';
+  return { username, password: rawPassword };
+}
+
+function hashPassword(password: string, salt?: string): { salt: string; hash: string } {
+  const finalSalt = salt || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, finalSalt, 64).toString('hex');
+  return { salt: finalSalt, hash };
+}
+
+function safeDigestEqual(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a).digest();
+  const digestB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+function verifyScryptHash(password: string, salt: string, storedHex: string): boolean {
+  const derived = crypto.scryptSync(password, salt, 64);
+  const stored = Buffer.from(storedHex, 'hex');
+  if (derived.length !== stored.length) return false;
+  return crypto.timingSafeEqual(derived, stored);
+}
+
+function createAdminSession(username: string): string {
+  // Prune expired sessions opportunistically
+  const now = Date.now();
+  for (const [tok, sess] of adminSessions.entries()) {
+    if (sess.expiresAt <= now) adminSessions.delete(tok);
+  }
+  const token = crypto.randomBytes(32).toString('base64url');
+  adminSessions.set(token, { username, expiresAt: now + SESSION_TTL_MS });
+  return token;
+}
+
+function getBearerToken(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+function getActiveAdminSession(req: Request): { token: string; username: string } | null {
+  const token = getBearerToken(req);
+  if (!token) return null;
+  const session = adminSessions.get(token);
+  if (!session) return null;
+  if (session.expiresAt <= Date.now()) {
+    adminSessions.delete(token);
+    return null;
+  }
+  return { token, username: session.username };
+}
+
+function getClientKey(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function isRateLimited(clientKey: string): boolean {
+  const entry = failedLoginAttempts.get(clientKey);
+  if (!entry) return false;
+  if (Date.now() > entry.resetAt) {
+    failedLoginAttempts.delete(clientKey);
+    return false;
+  }
+  return entry.count >= MAX_FAILED_ATTEMPTS;
+}
+
+function recordFailedLogin(clientKey: string): void {
+  const now = Date.now();
+  const entry = failedLoginAttempts.get(clientKey);
+  if (!entry || now > entry.resetAt) {
+    failedLoginAttempts.set(clientKey, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return;
+  }
+  entry.count += 1;
+}
+
+function isValidUsername(username: string): boolean {
+  return username.length >= 3 && username.length <= 40 && /^[a-zA-Z0-9._@-]+$/.test(username);
+}
 
 // Shared Gemini client (server-side only)
 function getGeminiClient() {
@@ -27,6 +141,113 @@ function getGeminiClient() {
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
+});
+
+// Admin auth status
+app.get('/api/admin/auth/status', (req, res) => {
+  const envCreds = getEnvAdminCredentials();
+  const activeSession = getActiveAdminSession(req);
+  const configured = Boolean(envCreds || claimedAdmin);
+  const source = envCreds ? 'env' : claimedAdmin ? 'setup' : null;
+  res.json({
+    configured,
+    authenticated: Boolean(activeSession),
+    username: activeSession?.username || null,
+    source,
+  });
+});
+
+// One-time first-run admin credential claim (locked once env secret is set or claimed)
+app.post('/api/admin/auth/setup', (req, res) => {
+  if (getEnvAdminCredentials() || claimedAdmin) {
+    res.status(409).json({
+      error: 'Admin credentials are already configured. Please sign in with your username and password.',
+    });
+    return;
+  }
+
+  const body = req.body ?? {};
+  const username = typeof body.username === 'string' ? body.username.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!isValidUsername(username)) {
+    res.status(400).json({
+      error: 'Username must be 3 to 40 characters using letters, numbers, dots, underscores, @, or hyphens.',
+    });
+    return;
+  }
+  if (password.length < 8 || password.length > 128) {
+    res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
+    return;
+  }
+
+  const { salt, hash } = hashPassword(password);
+  claimedAdmin = { username, salt, hash };
+  const token = createAdminSession(username);
+  res.status(201).json({ token, username, source: 'setup' });
+});
+
+// Admin username + password login
+app.post('/api/admin/auth/login', (req, res) => {
+  const clientKey = getClientKey(req);
+  if (isRateLimited(clientKey)) {
+    res.status(429).json({
+      error: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.',
+    });
+    return;
+  }
+
+  const body = req.body ?? {};
+  const username = typeof body.username === 'string' ? body.username.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!username || !password) {
+    res.status(400).json({ error: 'Enter both your admin username and password.' });
+    return;
+  }
+
+  const envCreds = getEnvAdminCredentials();
+  if (envCreds) {
+    const userMatch = safeDigestEqual(username.toLowerCase(), envCreds.username.toLowerCase());
+    const passMatch = safeDigestEqual(password, envCreds.password);
+    if (!userMatch || !passMatch) {
+      recordFailedLogin(clientKey);
+      res.status(401).json({ error: 'Invalid admin username or password.' });
+      return;
+    }
+    failedLoginAttempts.delete(clientKey);
+    const token = createAdminSession(envCreds.username);
+    res.json({ token, username: envCreds.username, source: 'env' });
+    return;
+  }
+
+  if (!claimedAdmin) {
+    res.status(409).json({
+      error: 'Admin credentials have not been set up yet.',
+    });
+    return;
+  }
+
+  const userMatch = safeDigestEqual(username.toLowerCase(), claimedAdmin.username.toLowerCase());
+  const passMatch = verifyScryptHash(password, claimedAdmin.salt, claimedAdmin.hash);
+  if (!userMatch || !passMatch) {
+    recordFailedLogin(clientKey);
+    res.status(401).json({ error: 'Invalid admin username or password.' });
+    return;
+  }
+
+  failedLoginAttempts.delete(clientKey);
+  const token = createAdminSession(claimedAdmin.username);
+  res.json({ token, username: claimedAdmin.username, source: 'setup' });
+});
+
+// Admin logout (revokes bearer token)
+app.post('/api/admin/auth/logout', (req, res) => {
+  const token = getBearerToken(req);
+  if (token) {
+    adminSessions.delete(token);
+  }
+  res.json({ ok: true });
 });
 
 // Personalized Sari Styling Advice powered by gemini-helium (Interactions API)

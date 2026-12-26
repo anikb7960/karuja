@@ -114,16 +114,25 @@ export function CartCheckoutDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#1F1D1B]/50 flex justify-end" onClick={handleClose}>
+    <div
+      className="fixed inset-0 z-50 bg-[#1F1D1B]/50 backdrop-blur-[2px] flex items-end sm:items-stretch sm:justify-end"
+      onClick={handleClose}
+    >
       <aside
-        className="w-full max-w-lg bg-[#FAF9F7] h-full flex flex-col border-l border-[#1F1D1B]/10"
+        className="w-full sm:max-w-lg bg-[#FAF9F7] h-[94dvh] sm:h-full rounded-t-2xl sm:rounded-none flex flex-col border-t sm:border-t-0 sm:border-l border-[#1F1D1B]/10 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Shopping Bag and Checkout"
       >
+        {/* Mobile grab handle */}
+        <div
+          className="sm:hidden w-10 h-1 bg-[#1F1D1B]/20 rounded-full mx-auto mt-2.5 mb-0.5 shrink-0"
+          aria-hidden="true"
+        />
+
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[#1F1D1B]/10 flex items-center justify-between">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-[#1F1D1B]/10 flex items-center justify-between shrink-0">
           <div>
             <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B]">
               {step === 'bag' && 'Shopping Bag'}
@@ -140,7 +149,7 @@ export function CartCheckoutDrawer({
             type="button"
             onClick={handleClose}
             aria-label="Close bag"
-            className="p-2 text-[#1F1D1B] hover:text-[#7A232E] cursor-pointer"
+            className="w-10 h-10 flex items-center justify-center text-[#1F1D1B] hover:text-[#7A232E] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -197,20 +206,20 @@ export function CartCheckoutDrawer({
                               type="button"
                               onClick={() => onUpdateQty(item.sariId, -1)}
                               aria-label="Decrease quantity"
-                              className="w-8 h-8 flex items-center justify-center hover:bg-[#F3F1ED] cursor-pointer"
+                              className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center hover:bg-[#F3F1ED] cursor-pointer"
                             >
-                              <Minus className="w-3 h-3" />
+                              <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                             </button>
-                            <span className="w-8 text-center text-xs font-mono tabular-nums">
+                            <span className="w-9 sm:w-8 text-center text-xs font-mono tabular-nums">
                               {item.quantity}
                             </span>
                             <button
                               type="button"
                               onClick={() => onUpdateQty(item.sariId, 1)}
                               aria-label="Increase quantity"
-                              className="w-8 h-8 flex items-center justify-center hover:bg-[#F3F1ED] cursor-pointer"
+                              className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center hover:bg-[#F3F1ED] cursor-pointer"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                             </button>
                           </div>
                           <span className="font-mono text-sm font-medium text-[#1F1D1B] tabular-nums">
@@ -244,7 +253,7 @@ export function CartCheckoutDrawer({
                     onClick={() => void signInWithGoogle()}
                     className="px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white whitespace-nowrap shrink-0 hover:bg-[#7A232E] cursor-pointer"
                   >
-                    Sign In
+                    Continue with Google
                   </button>
                 </div>
               )}
@@ -437,7 +446,7 @@ export function CartCheckoutDrawer({
 
         {/* Footer Totals */}
         {step !== 'confirmed' && items.length > 0 && (
-          <div className="px-6 py-5 border-t border-[#1F1D1B]/10 bg-white space-y-4">
+          <div className="px-5 sm:px-6 pt-4 pb-4 pb-safe border-t border-[#1F1D1B]/10 bg-white space-y-3.5 shrink-0">
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-[#6B655E]">
                 <span>Subtotal</span>

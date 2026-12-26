@@ -90,8 +90,8 @@ export function ReviewsSection({
   };
 
   return (
-    <section id="reviews-section" className="py-20 bg-[#F3F1ED]/60 border-t border-[#1F1D1B]/10">
-      <div className="max-w-7xl mx-auto px-6">
+    <section id="reviews-section" className="py-12 md:py-20 bg-[#F3F1ED]/60 border-t border-[#1F1D1B]/10">
+      <div className="max-w-7xl mx-auto px-4 md:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#1F1D1B]/10">
           <div>
             <p className="text-xs text-[#6B655E] mb-2">Customer Reviews</p>

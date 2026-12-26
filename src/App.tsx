@@ -12,15 +12,15 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { Heart, Search, ShoppingBag, Sparkles } from 'lucide-react';
+import { Heart, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { BuyerOrdersPane } from './components/BuyerOrdersPane';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
-import { Navbar } from './components/Navbar';
-import { ProductDetailModal } from './components/ProductDetailModal';
+import { Navbar, type AdminTab, type BuyerTab } from './components/Navbar';
 import { ReviewsSection } from './components/ReviewsSection';
 import { SariImage } from './components/SariImage';
 import { VirtualTryOnStudio } from './components/VirtualTryOnStudio';
+import { WeaverProvenanceModal } from './components/WeaverProvenanceModal';
 import { useAuth } from './context/AuthContext';
 import { HERO_IMAGE, STARTER_REVIEWS, STARTER_SARIS } from './data/catalog';
 import { db, handleFirestoreError } from './lib/firebase';
@@ -79,11 +79,19 @@ export default function App() {
   const [occasionFilter, setOccasionFilter] = useState<string>('All');
   const [searchText, setSearchText] = useState('');
   const [wishlistOnly, setWishlistOnly] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Active modals / focus targets
-  const [selectedSari, setSelectedSari] = useState<Sari | null>(null);
+  const [provenanceTarget, setProvenanceTarget] = useState<{
+    origin: string;
+    sariName?: string;
+    showSwitcher?: boolean;
+  } | null>(null);
   const [tryOnSariId, setTryOnSariId] = useState<string | undefined>(undefined);
   const [reviewSariId, setReviewSariId] = useState<string | undefined>(undefined);
+  const [adminTab, setAdminTab] = useState<AdminTab>('orders');
+  const [openAddSariRequest, setOpenAddSariRequest] = useState(false);
+  const [buyerTab, setBuyerTab] = useState<BuyerTab>('orders');
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -569,32 +577,47 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F7] text-[#1F1D1B]">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F7] text-[#1F1D1B] pb-20 md:pb-0">
       <Navbar
         activeView={activeView}
         onNavigate={handleNavigate}
         bagCount={bagCount}
         onOpenBag={() => setBagOpen(true)}
+        adminTab={adminTab}
+        onSelectAdminTab={(nextTab) => {
+          setAdminTab(nextTab);
+          handleNavigate('admin');
+        }}
+        onTriggerAddSari={() => {
+          setActiveView('admin');
+          setOpenAddSariRequest(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        buyerTab={buyerTab}
+        onSelectBuyerTab={(nextTab) => {
+          setBuyerTab(nextTab);
+          handleNavigate('orders');
+        }}
       />
 
       <main className="flex-1">
         {activeView === 'collection' && (
           <>
             {/* Editorial Campaign Hero */}
-            <section className="max-w-7xl mx-auto px-6 pt-8 pb-12 lg:pt-12 lg:pb-16">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-                <div className="lg:col-span-5 flex flex-col justify-center py-4 lg:py-8">
-                  <p className="text-xs text-[#6B655E] mb-4">
+            <section className="max-w-7xl mx-auto px-4 md:px-6 pt-5 pb-10 lg:pt-12 lg:pb-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-stretch">
+                <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center py-2 lg:py-8">
+                  <p className="text-xs text-[#6B655E] mb-2.5 lg:mb-4">
                     Handloom Heritage · Contemporary Drape
                   </p>
-                  <h1 className="font-serif text-[clamp(2.5rem,4.4vw,4rem)] font-semibold leading-[1.06] tracking-tight text-[#1F1D1B] mb-5">
+                  <h1 className="font-serif text-[clamp(2.15rem,4.4vw,4rem)] font-semibold leading-[1.06] tracking-tight text-[#1F1D1B] mb-3.5 lg:mb-5">
                     Timeless Six Yards, Woven for Today
                   </h1>
-                  <p className="text-sm sm:text-base text-[#6B655E] leading-relaxed max-w-md mb-8">
+                  <p className="text-sm sm:text-base text-[#6B655E] leading-relaxed max-w-md mb-6 lg:mb-8">
                     Discover heirloom Banarasi and Kanjeevaram silks alongside fluid modern
                     organzas. Preview every weave in our virtual try-on studio before you order.
                   </p>
-                  <div className="flex flex-wrap items-center gap-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5">
                     <button
                       type="button"
                       onClick={() =>
@@ -602,22 +625,21 @@ export default function App() {
                           .getElementById('catalog-section')
                           ?.scrollIntoView({ behavior: 'smooth' })
                       }
-                      className="px-7 py-3.5 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors whitespace-nowrap cursor-pointer"
+                      className="w-full sm:w-auto min-h-[46px] px-7 py-3 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] active:scale-[0.99] transition-all whitespace-nowrap cursor-pointer"
                     >
                       Explore Collection
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNavigate('tryon')}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1F1D1B] underline underline-offset-4 hover:text-[#7A232E] transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center sm:justify-start min-h-[44px] text-sm font-medium text-[#1F1D1B] underline underline-offset-4 hover:text-[#7A232E] transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                       Open Virtual Try-On
                     </button>
                   </div>
                 </div>
 
-                <div className="lg:col-span-7 bg-[#F3F1ED] aspect-[16/10] lg:aspect-auto lg:min-h-[460px] overflow-hidden border border-[#1F1D1B]/10">
+                <div className="lg:col-span-7 order-1 lg:order-2 bg-[#F3F1ED] aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[460px] overflow-hidden border border-[#1F1D1B]/10">
                   <SariImage
                     src={HERO_IMAGE}
                     alt="Woman draped in a deep garnet crimson and antique gold Banarasi silk sari inside a sunlit sandstone courtyard"
@@ -630,11 +652,22 @@ export default function App() {
               </div>
 
               {/* Clean 4-column quiet strip below hero */}
-              <div className="mt-10 pt-6 border-t border-[#1F1D1B]/10 grid grid-cols-2 lg:grid-cols-4 gap-6 text-xs">
-                <div>
-                  <p className="font-medium text-[#1F1D1B]">Direct Weaver Clusters</p>
+              <div className="mt-8 lg:mt-10 pt-5 lg:pt-6 border-t border-[#1F1D1B]/10 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 lg:gap-6 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProvenanceTarget({
+                      origin: 'Varanasi, Uttar Pradesh',
+                      showSwitcher: true,
+                    })
+                  }
+                  className="text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+                >
+                  <p className="font-medium text-[#1F1D1B] group-hover:text-[#7A232E] transition-colors underline underline-offset-4 decoration-[#1F1D1B]/25 group-hover:decoration-[#7A232E]">
+                    Direct Weaver Clusters
+                  </p>
                   <p className="text-[#6B655E] mt-0.5">Varanasi · Kanchipuram · Shantipur</p>
-                </div>
+                </button>
                 <div>
                   <p className="font-medium text-[#1F1D1B]">Virtual Drape Preview</p>
                   <p className="text-[#6B655E] mt-0.5">Photo upload &amp; live camera fit</p>
@@ -653,18 +686,77 @@ export default function App() {
             {/* Filterable Sari Catalog */}
             <section
               id="catalog-section"
-              className="max-w-7xl mx-auto px-6 py-14 border-t border-[#1F1D1B]/10"
+              className="max-w-7xl mx-auto px-4 md:px-6 py-10 md:py-14 border-t border-[#1F1D1B]/10"
             >
-              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 md:gap-6 mb-7 md:mb-10">
                 <div>
-                  <p className="text-xs text-[#6B655E] mb-2">Curated Archive</p>
-                  <h2 className="font-serif text-4xl font-semibold text-[#1F1D1B]">
+                  <p className="text-xs text-[#6B655E] mb-1.5 md:mb-2">Curated Archive</p>
+                  <h2 className="font-serif text-3xl md:text-4xl font-semibold text-[#1F1D1B]">
                     Featured Drapes
                   </h2>
                 </div>
 
-                {/* Interactive Filter Controls */}
-                <div className="flex flex-wrap items-center gap-3">
+                {/* Mobile Compact Filter Toolbar (< md) */}
+                <div className="md:hidden space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search
+                        className="w-4 h-4 text-[#6B655E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        placeholder="Search weaves, silk…"
+                        aria-label="Search saris"
+                        className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm bg-white border border-[#1F1D1B]/15 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileFiltersOpen(true)}
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer ${
+                        fabricFilter !== 'All' || occasionFilter !== 'All' || wishlistOnly
+                          ? 'border-[#7A232E] bg-[#7A232E]/5 text-[#7A232E]'
+                          : 'border-[#1F1D1B]/15 bg-white text-[#1F1D1B]'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        Filters
+                        {(() => {
+                          const count =
+                            (fabricFilter !== 'All' ? 1 : 0) +
+                            (occasionFilter !== 'All' ? 1 : 0) +
+                            (wishlistOnly ? 1 : 0);
+                          return count > 0 ? ` (${count})` : '';
+                        })()}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Swipeable style segmented tabs */}
+                  <div className="grid grid-cols-3 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
+                    {(['All', 'Traditional', 'Modern'] as const).map((style) => (
+                      <button
+                        key={style}
+                        type="button"
+                        onClick={() => setStyleFilter(style)}
+                        className={`min-h-[38px] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          styleFilter === style
+                            ? 'bg-white text-[#1F1D1B] shadow-xs'
+                            : 'text-[#6B655E]'
+                        }`}
+                      >
+                        {style}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Desktop Inline Filter Controls (md+) */}
+                <div className="hidden md:flex flex-wrap items-center gap-3">
                   {/* Style segmented buttons */}
                   <div className="inline-flex items-center p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
                     {(['All', 'Traditional', 'Modern'] as const).map((style) => (
@@ -757,7 +849,7 @@ export default function App() {
               {!catalogLoaded ? (
                 <p className="text-sm text-[#6B655E] py-16">Preparing catalog…</p>
               ) : filteredSaris.length === 0 ? (
-                <div className="py-16 text-center bg-white border border-[#1F1D1B]/10">
+                <div className="py-14 text-center bg-white border border-[#1F1D1B]/10 px-4">
                   <p className="font-serif text-2xl text-[#1F1D1B] mb-2">No matching saris found</p>
                   <p className="text-sm text-[#6B655E] mb-5">
                     Try clearing one of your fabric or occasion filters.
@@ -771,13 +863,13 @@ export default function App() {
                       setWishlistOnly(false);
                       setSearchText('');
                     }}
-                    className="px-5 py-2.5 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] cursor-pointer"
+                    className="min-h-[44px] px-6 py-2.5 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] cursor-pointer"
                   >
                     Reset Filters
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-12">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-3.5 gap-y-7 sm:gap-x-6 sm:gap-y-10 lg:gap-x-7 lg:gap-y-12">
                   {filteredSaris.map((sari) => {
                     const wishlisted = wishlistedIds.has(sari.id);
                     return (
@@ -785,10 +877,11 @@ export default function App() {
                         key={sari.id}
                         className="group flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
                       >
-                        <div className="relative aspect-[3/4] bg-[#F3F1ED] overflow-hidden border border-[#1F1D1B]/10 mb-4">
+                        <div className="relative aspect-[3/4] bg-[#F3F1ED] overflow-hidden border border-[#1F1D1B]/10 mb-2.5 sm:mb-4">
                           <button
                             type="button"
-                            onClick={() => setSelectedSari(sari)}
+                            onClick={() => openTryOnWithSari(sari)}
+                            aria-label={`Open ${sari.name} in virtual try-on with full details`}
                             className="w-full h-full block cursor-pointer focus-visible:outline-2 focus-visible:outline-[#7A232E]"
                           >
                             <SariImage
@@ -797,7 +890,11 @@ export default function App() {
                               colorHex={sari.colorHex}
                               accentHex={sari.accentHex}
                               label={sari.name}
-                              className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+                              className={`w-full h-full object-cover ${
+                                sari.imageUrl === HERO_IMAGE
+                                  ? 'object-[74%_20%]'
+                                  : 'object-top'
+                              } transition-transform duration-300 group-hover:scale-[1.02]`}
                             />
                           </button>
 
@@ -809,7 +906,7 @@ export default function App() {
                                 ? `Remove ${sari.name} from wishlist`
                                 : `Save ${sari.name} to wishlist`
                             }
-                            className="absolute top-3 right-3 w-9 h-9 bg-white/90 hover:bg-white flex items-center justify-center transition-colors cursor-pointer"
+                            className="absolute top-2 right-2 sm:top-3 sm:right-3 w-10 h-10 sm:w-9 sm:h-9 bg-white/92 hover:bg-white flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <Heart
                               className={`w-4 h-4 ${
@@ -821,38 +918,39 @@ export default function App() {
 
                         <div className="flex-1 flex flex-col justify-between">
                           <div>
-                            <p className="text-[11px] text-[#6B655E] mb-1">
-                              {sari.fabric} · {sari.occasion} · {sari.style}
+                            <p className="text-[11px] text-[#6B655E] mb-0.5 sm:mb-1 truncate">
+                              {sari.fabric} · {sari.occasion}
                             </p>
-                            <div className="flex items-baseline justify-between gap-3">
-                              <h3 className="text-base font-semibold text-[#1F1D1B] leading-snug">
+                            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-3">
+                              <h3 className="text-[13px] sm:text-base font-semibold text-[#1F1D1B] leading-snug line-clamp-1 sm:line-clamp-none">
                                 <button
                                   type="button"
-                                  onClick={() => setSelectedSari(sari)}
+                                  onClick={() => openTryOnWithSari(sari)}
                                   className="text-left hover:text-[#7A232E] transition-colors cursor-pointer"
                                 >
                                   {sari.name}
                                 </button>
                               </h3>
-                              <span className="font-mono text-sm font-medium text-[#1F1D1B] tabular-nums shrink-0">
+                              <span className="font-mono text-xs sm:text-sm font-medium text-[#1F1D1B] tabular-nums shrink-0">
                                 {formatINR(sari.price)}
                               </span>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2.5 mt-4">
+                          <div className="flex items-center gap-1.5 sm:gap-2.5 mt-3 sm:mt-4">
                             <button
                               type="button"
                               onClick={() => handleAddToBag(sari)}
-                              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-medium bg-[#1F1D1B] text-[#FAF9F7] hover:bg-[#7A232E] transition-colors cursor-pointer whitespace-nowrap"
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-2 sm:px-3 text-[11px] sm:text-xs font-medium bg-[#1F1D1B] text-[#FAF9F7] hover:bg-[#7A232E] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                             >
-                              <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
-                              Add to Bag
+                              <ShoppingBag className="w-3.5 h-3.5 hidden sm:inline" aria-hidden="true" />
+                              Add
+                              <span className="hidden sm:inline"> to Bag</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => openTryOnWithSari(sari)}
-                              className="py-2.5 px-3.5 text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:border-[#1F1D1B] hover:bg-[#F3F1ED] transition-colors cursor-pointer whitespace-nowrap"
+                              className="min-h-[40px] py-2 px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-medium border border-[#1F1D1B]/20 text-[#1F1D1B] hover:border-[#1F1D1B] hover:bg-[#F3F1ED] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                             >
                               Try On
                             </button>
@@ -864,6 +962,121 @@ export default function App() {
                 </div>
               )}
             </section>
+
+            {/* Mobile Filter Bottom Sheet */}
+            {mobileFiltersOpen && (
+              <div
+                className="md:hidden fixed inset-0 z-50 bg-[#1F1D1B]/50 backdrop-blur-[2px] flex items-end"
+                onClick={() => setMobileFiltersOpen(false)}
+              >
+                <div
+                  className="w-full bg-[#FAF9F7] rounded-t-2xl border-t border-[#1F1D1B]/10 pb-safe max-h-[82dvh] overflow-y-auto"
+                  onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Filter saris"
+                >
+                  <div className="w-10 h-1 bg-[#1F1D1B]/20 rounded-full mx-auto mt-3 mb-2" aria-hidden="true" />
+                  <div className="px-5 py-3 flex items-center justify-between border-b border-[#1F1D1B]/10">
+                    <h3 className="font-serif text-2xl font-semibold text-[#1F1D1B]">Filter Collection</h3>
+                    <button
+                      type="button"
+                      onClick={() => setMobileFiltersOpen(false)}
+                      aria-label="Close filters"
+                      className="w-10 h-10 flex items-center justify-center text-[#1F1D1B] cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-5">
+                    <div>
+                      <label className="block text-xs font-medium text-[#1F1D1B] mb-2" htmlFor="m-fabric">
+                        Fabric
+                      </label>
+                      <select
+                        id="m-fabric"
+                        value={fabricFilter}
+                        onChange={(e) => setFabricFilter(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#1F1D1B]/20"
+                      >
+                        <option value="All">All Fabrics</option>
+                        {SARI_FABRICS.map((f) => (
+                          <option key={f} value={f}>
+                            {f}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#1F1D1B] mb-2" htmlFor="m-occasion">
+                        Occasion
+                      </label>
+                      <select
+                        id="m-occasion"
+                        value={occasionFilter}
+                        onChange={(e) => setOccasionFilter(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#1F1D1B]/20"
+                      >
+                        <option value="All">All Occasions</option>
+                        {SARI_OCCASIONS.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!user) {
+                          setMobileFiltersOpen(false);
+                          void signInWithGoogle();
+                          return;
+                        }
+                        setWishlistOnly((prev) => !prev);
+                      }}
+                      className={`w-full min-h-[46px] px-4 flex items-center justify-between text-sm font-medium border cursor-pointer ${
+                        wishlistOnly
+                          ? 'border-[#7A232E] bg-[#7A232E]/5 text-[#7A232E]'
+                          : 'border-[#1F1D1B]/20 bg-white text-[#1F1D1B]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Heart className={`w-4 h-4 ${wishlistOnly ? 'fill-[#7A232E]' : ''}`} />
+                        Saved Wishlist Only
+                      </span>
+                      <span className="font-mono text-xs tabular-nums">{wishlist.length}</span>
+                    </button>
+
+                    <div className="flex gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStyleFilter('All');
+                          setFabricFilter('All');
+                          setOccasionFilter('All');
+                          setWishlistOnly(false);
+                          setSearchText('');
+                        }}
+                        className="min-h-[46px] px-5 border border-[#1F1D1B]/20 text-xs font-medium text-[#1F1D1B] cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileFiltersOpen(false)}
+                        className="flex-1 min-h-[46px] bg-[#7A232E] text-white text-sm font-medium cursor-pointer"
+                      >
+                        Show {filteredSaris.length} Sari{filteredSaris.length === 1 ? '' : 's'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Craftsmanship Story */}
             <section className="max-w-7xl mx-auto px-6 py-20 border-t border-[#1F1D1B]/10">
@@ -919,7 +1132,13 @@ export default function App() {
           <VirtualTryOnStudio
             saris={displaySaris}
             initialSariId={tryOnSariId}
+            wishlistedIds={wishlistedIds}
             onAddToBag={handleAddToBag}
+            onToggleWishlist={(s) => void handleToggleWishlist(s)}
+            onViewProvenance={(origin, sariName) =>
+              setProvenanceTarget({ origin, sariName, showSwitcher: false })
+            }
+            onBackToCollection={() => handleNavigate('collection')}
           />
         )}
 
@@ -941,6 +1160,8 @@ export default function App() {
             }}
             onTryOn={openTryOnWithSari}
             onOpenReviewForSari={openReviewForSari}
+            activeTab={buyerTab}
+            onTabChange={setBuyerTab}
           />
         )}
 
@@ -955,6 +1176,10 @@ export default function App() {
             onDeleteSari={handleDeleteSari}
             onMarkLabelPrinted={handleMarkLabelPrinted}
             onUpdateOrderFulfillment={handleUpdateOrderFulfillment}
+            activeTab={adminTab}
+            onTabChange={setAdminTab}
+            openAddSariRequest={openAddSariRequest}
+            onClearAddSariRequest={() => setOpenAddSariRequest(false)}
           />
         )}
       </main>
@@ -1000,13 +1225,16 @@ export default function App() {
       </footer>
 
       {/* Modals & Drawers */}
-      <ProductDetailModal
-        sari={selectedSari}
-        isWishlisted={selectedSari ? wishlistedIds.has(selectedSari.id) : false}
-        onClose={() => setSelectedSari(null)}
-        onAddToBag={handleAddToBag}
-        onToggleWishlist={(s) => void handleToggleWishlist(s)}
-        onTryOn={openTryOnWithSari}
+      <WeaverProvenanceModal
+        origin={provenanceTarget?.origin ?? null}
+        sariName={provenanceTarget?.sariName}
+        onSelectOrigin={
+          provenanceTarget?.showSwitcher
+            ? (nextOrigin) =>
+                setProvenanceTarget({ origin: nextOrigin, showSwitcher: true })
+            : undefined
+        }
+        onClose={() => setProvenanceTarget(null)}
       />
 
       <CartCheckoutDrawer
@@ -1019,12 +1247,12 @@ export default function App() {
         onViewOrders={() => handleNavigate('orders')}
       />
 
-      {/* Quiet Toast Feedback */}
+      {/* Quiet Toast Feedback (clears mobile bottom tab bar) */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 bg-[#1F1D1B] text-[#FAF9F7] px-5 py-3 text-xs font-medium shadow-md"
+          className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-6 z-50 bg-[#1F1D1B] text-[#FAF9F7] px-5 py-3 text-xs font-medium text-center md:text-left shadow-md"
         >
           {toast}
         </div>

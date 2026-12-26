@@ -1,13 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Download, RotateCcw, ShoppingBag, Sparkles, Upload, VideoOff } from 'lucide-react';
-import { BLOUSE_SWATCHES, DRAPE_STYLES, type DrapeStyleId } from '../data/catalog';
-import { formatINR, type Sari, type StylistAdvice } from '../types';
+import {
+  ArrowLeft,
+  Camera,
+  Download,
+  Heart,
+  RotateCcw,
+  ShoppingBag,
+  Upload,
+  VideoOff,
+} from 'lucide-react';
+import { BLOUSE_SWATCHES, DRAPE_STYLES, HERO_IMAGE, type DrapeStyleId } from '../data/catalog';
+import {
+  formatINR,
+  FREE_SHIPPING_THRESHOLD,
+  type Sari,
+  type StylistAdvice,
+} from '../types';
 import { SariImage } from './SariImage';
 
 interface VirtualTryOnStudioProps {
   saris: Sari[];
   initialSariId?: string;
+  wishlistedIds: Set<string>;
   onAddToBag: (sari: Sari) => void;
+  onToggleWishlist: (sari: Sari) => void;
+  onViewProvenance: (origin: string, sariName: string) => void;
+  onBackToCollection?: () => void;
 }
 
 function drawSariDrape(
@@ -199,7 +217,11 @@ function drawSariDrape(
 export function VirtualTryOnStudio({
   saris,
   initialSariId,
+  wishlistedIds,
   onAddToBag,
+  onToggleWishlist,
+  onViewProvenance,
+  onBackToCollection,
 }: VirtualTryOnStudioProps) {
   const [selectedId, setSelectedId] = useState(initialSariId || saris[0]?.id || '');
   const [mode, setMode] = useState<'lookbook' | 'photo' | 'camera'>('lookbook');
@@ -389,58 +411,76 @@ export function VirtualTryOnStudio({
 
   if (!selectedSari) return null;
 
+  const inStock = selectedSari.stock > 0;
+  const isWishlisted = wishlistedIds.has(selectedSari.id);
+  const portraitCropClass = (url: string) =>
+    url === HERO_IMAGE
+      ? 'w-full h-full object-cover object-[74%_20%]'
+      : 'w-full h-full object-cover object-top';
+
   return (
-    <section className="max-w-7xl mx-auto px-6 py-12 lg:py-16">
-      <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1F1D1B]/10 pb-8">
+    <section className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-12 lg:py-16">
+      {onBackToCollection && (
+        <button
+          type="button"
+          onClick={onBackToCollection}
+          className="inline-flex items-center gap-1.5 min-h-[40px] mb-3 md:mb-4 text-xs font-medium text-[#6B655E] hover:text-[#1F1D1B] transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          Back to Collection
+        </button>
+      )}
+
+      <div className="mb-6 md:mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#1F1D1B]/10 pb-5 md:pb-8">
         <div>
-          <p className="text-xs text-[#6B655E] mb-2">Interactive Studio</p>
-          <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1F1D1B]">
+          <p className="text-xs text-[#6B655E] mb-1.5 md:mb-2">Interactive Studio &amp; Details</p>
+          <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#1F1D1B]">
             Virtual Sari Try-On
           </h1>
-          <p className="text-sm text-[#6B655E] mt-2 max-w-xl">
-            Upload a full-length or portrait photo, or open your camera, to layer any sari weave,
-            adjust drape style and blouse tone, and download your styled look.
+          <p className="text-xs sm:text-sm text-[#6B655E] mt-1.5 max-w-xl">
+            Review every craft detail, upload a photo or open your camera to layer the drape, and
+            add directly to your bag.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
+        <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 bg-[#F3F1ED] border border-[#1F1D1B]/10">
           <button
             type="button"
             onClick={() => {
               stopCamera();
               setMode('lookbook');
             }}
-            className={`px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'lookbook'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
             }`}
           >
-            Studio Look
+            Studio
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'photo'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
             }`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            Upload Photo
+            Photo
           </button>
           <button
             type="button"
             onClick={() => void startCamera()}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-2.5 sm:px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               mode === 'camera'
                 ? 'bg-white text-[#1F1D1B] shadow-xs'
                 : 'text-[#6B655E] hover:text-[#1F1D1B]'
             }`}
           >
             <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-            Live Camera
+            Camera
           </button>
           <input
             ref={fileInputRef}
@@ -464,6 +504,7 @@ export function VirtualTryOnStudio({
                   colorHex={selectedSari.colorHex}
                   accentHex={selectedSari.accentHex}
                   label={selectedSari.name}
+                  className={portraitCropClass(selectedSari.imageUrl)}
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 text-white">
                   <p className="text-xs opacity-90 mb-1">
@@ -558,19 +599,126 @@ export function VirtualTryOnStudio({
           )}
         </div>
 
-        {/* Right: Sari Picker + Drape Controls + Styling Advice */}
+        {/* Right: Full Sari Details + Picker + Drape Controls + Styling Advice */}
         <div className="lg:col-span-6 space-y-8">
-          {/* Sari Selector */}
-          <div>
-            <div className="flex items-baseline justify-between mb-3">
-              <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B]">
-                1. Choose a Sari
-              </h2>
-              <span className="font-mono text-sm text-[#1F1D1B] tabular-nums">
+          {/* Complete Sari Details */}
+          <div className="bg-white border border-[#1F1D1B]/10 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#6B655E] mb-2">
+              <span>{selectedSari.style}</span>
+              <span aria-hidden="true">·</span>
+              <span>{selectedSari.fabric}</span>
+              <span aria-hidden="true">·</span>
+              <span>{selectedSari.occasion}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono">{selectedSari.sku}</span>
+            </div>
+
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1F1D1B] leading-tight mb-1.5">
+              {selectedSari.name}
+            </h2>
+            <p className="text-sm text-[#6B655E] mb-4">{selectedSari.subtitle}</p>
+
+            <div className="flex items-baseline justify-between border-y border-[#1F1D1B]/10 py-3.5 mb-5">
+              <span className="font-mono text-xl font-medium text-[#1F1D1B] tabular-nums">
                 {formatINR(selectedSari.price)}
               </span>
+              <span
+                className={`text-xs tabular-nums ${
+                  inStock ? 'text-[#3F3A35]' : 'text-[#7A232E] font-medium'
+                }`}
+              >
+                {inStock ? `${selectedSari.stock} ready to ship` : 'Currently sold out'}
+              </span>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+
+            <p className="text-sm text-[#3F3A35] leading-relaxed mb-5">
+              {selectedSari.description}
+            </p>
+
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-4 text-xs border-t border-[#1F1D1B]/10 pt-5 mb-6">
+              <div>
+                <dt className="text-[#6B655E] mb-0.5">Colorway</dt>
+                <dd className="text-[#1F1D1B] font-medium flex items-center gap-2">
+                  <span
+                    className="inline-block w-3 h-3 border border-[#1F1D1B]/20 shrink-0"
+                    style={{ backgroundColor: selectedSari.colorHex }}
+                    aria-hidden="true"
+                  />
+                  {selectedSari.colorName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#6B655E] mb-0.5">Weaving Origin</dt>
+                <dd>
+                  <button
+                    type="button"
+                    onClick={() => onViewProvenance(selectedSari.weaversOrigin, selectedSari.name)}
+                    className="text-[#7A232E] font-medium underline underline-offset-4 decoration-[#7A232E]/45 hover:decoration-[#7A232E] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+                  >
+                    {selectedSari.weaversOrigin}
+                  </button>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#6B655E] mb-0.5">Drape Length</dt>
+                <dd className="text-[#1F1D1B] font-medium">{selectedSari.drapeLength}</dd>
+              </div>
+              <div>
+                <dt className="text-[#6B655E] mb-0.5">Blouse Piece</dt>
+                <dd className="text-[#1F1D1B] font-medium">
+                  {selectedSari.blouseIncluded ? 'Included (unstitched)' : 'Sari drape only'}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-[#6B655E] mb-0.5">Garment Care</dt>
+                <dd className="text-[#1F1D1B] font-medium">{selectedSari.care}</dd>
+              </div>
+            </dl>
+
+            <div className="flex items-stretch gap-2.5">
+              <button
+                type="button"
+                disabled={!inStock}
+                onClick={() => onAddToBag(selectedSari)}
+                className="flex-1 min-h-[48px] py-3 px-5 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+              >
+                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                {inStock ? `Add to Bag · ${formatINR(selectedSari.price)}` : 'Sold Out'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(selectedSari)}
+                aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                className={`min-h-[48px] px-4 inline-flex items-center justify-center gap-2 border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isWishlisted
+                    ? 'border-[#7A232E] text-[#7A232E] bg-[#7A232E]/5'
+                    : 'border-[#1F1D1B]/20 text-[#1F1D1B] bg-[#FAF9F7] hover:border-[#1F1D1B]'
+                }`}
+              >
+                <Heart
+                  className={`w-4 h-4 ${isWishlisted ? 'fill-[#7A232E]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">{isWishlisted ? 'Saved' : 'Save'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-[#6B655E] mt-3">
+              Insured delivery across India · Complimentary shipping above{' '}
+              {formatINR(FREE_SHIPPING_THRESHOLD)}
+            </p>
+          </div>
+
+          {/* Sari Selector */}
+          <div className="border-t border-[#1F1D1B]/10 pt-6">
+            <div className="flex items-baseline justify-between mb-3">
+              <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B]">
+                1. Switch Sari
+              </h2>
+              <span className="font-mono text-sm text-[#6B655E] tabular-nums">
+                {saris.length} styles
+              </span>
+            </div>
+            <div className="flex sm:grid sm:grid-cols-6 gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
               {saris.map((sari) => {
                 const active = sari.id === selectedSari.id;
                 return (
@@ -582,7 +730,7 @@ export function VirtualTryOnStudio({
                       setAdvice(null);
                     }}
                     title={sari.name}
-                    className={`group text-left cursor-pointer border p-1 transition-colors ${
+                    className={`w-[72px] sm:w-auto shrink-0 snap-start group text-left cursor-pointer border p-1 transition-colors ${
                       active
                         ? 'border-[#7A232E] bg-white'
                         : 'border-[#1F1D1B]/10 hover:border-[#1F1D1B]/40'
@@ -594,6 +742,7 @@ export function VirtualTryOnStudio({
                         alt={sari.name}
                         colorHex={sari.colorHex}
                         accentHex={sari.accentHex}
+                        className={portraitCropClass(sari.imageUrl)}
                       />
                     </div>
                     <p className="text-[11px] text-[#1F1D1B] truncate mt-1.5 px-0.5">
@@ -740,15 +889,18 @@ export function VirtualTryOnStudio({
             </div>
           )}
 
-          {/* Direct Purchase Action */}
+          {/* Secondary quick-add below drape controls */}
           <div className="pt-2">
             <button
               type="button"
+              disabled={!inStock}
               onClick={() => onAddToBag(selectedSari)}
-              className="w-full py-3.5 px-6 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] transition-colors cursor-pointer"
+              className="w-full min-h-[46px] py-3 px-6 bg-[#1F1D1B] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A232E] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-              Add {selectedSari.name} · {formatINR(selectedSari.price)}
+              {inStock
+                ? `Add ${selectedSari.name} · ${formatINR(selectedSari.price)}`
+                : 'Sold Out'}
             </button>
           </div>
 
@@ -777,9 +929,8 @@ export function VirtualTryOnStudio({
                 type="button"
                 disabled={adviceLoading}
                 onClick={() => void handleAskStylist()}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] disabled:bg-[#B8B1A8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white hover:bg-[#7A232E] disabled:bg-[#B8B1A8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 {adviceLoading ? 'Styling…' : 'Get Advice'}
               </button>
             </div>
