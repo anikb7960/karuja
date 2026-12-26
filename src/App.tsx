@@ -34,6 +34,7 @@ import {
   SARI_FABRICS,
   SARI_OCCASIONS,
   type AppView,
+  type BlouseMeasurements,
   type CartItem,
   type Order,
   type OrderStatus,
@@ -65,6 +66,7 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>('collection');
   const [bagOpen, setBagOpen] = useState(false);
+  const [directBuyItem, setDirectBuyItem] = useState<CartItem | null>(null);
   const [bagItems, setBagItems] = useState<CartItem[]>([]);
   const [loadedBagUid, setLoadedBagUid] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -326,6 +328,35 @@ export default function App() {
     addItemForUser(user.uid, sari);
   };
 
+  const startDirectBuy = (sari: Sari) => {
+    setDirectBuyItem({
+      sariId: sari.id,
+      sku: sari.sku,
+      name: sari.name,
+      fabric: sari.fabric,
+      colorName: sari.colorName,
+      price: sari.price,
+      quantity: 1,
+      imageUrl: sari.imageUrl,
+    });
+    setBagOpen(true);
+  };
+
+  const handleBuyNow = (sari: Sari) => {
+    if (!user) {
+      void (async () => {
+        const signedIn = await signInWithGoogle();
+        if (!signedIn) {
+          showToast('Sign in with Google to buy directly');
+          return;
+        }
+        startDirectBuy(sari);
+      })();
+      return;
+    }
+    startDirectBuy(sari);
+  };
+
   const handleUpdateQty = (sariId: string, delta: number) => {
     if (!user) return;
     setBagItems((prev) =>
@@ -392,13 +423,32 @@ export default function App() {
     city: string;
     postalCode: string;
     paymentMethod: PaymentMethod;
+    blouseStitching: BlouseMeasurements;
   }): Promise<Order> => {
     if (!user) throw new Error('Please sign in to complete your order.');
     const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const orderNumber = `KL-${String(Math.floor(1000 + Math.random() * 9000))}`;
-    const subtotal = bagItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const checkoutItems = directBuyItem ? [directBuyItem] : bagItems;
+    const subtotal = checkoutItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_FEE;
     const total = subtotal + shippingFee;
+
+    const sanitizedBlouse: BlouseMeasurements = {
+      blousePieceSelection: shipping.blouseStitching.blousePieceSelection,
+      bust:
+        shipping.blouseStitching.blousePieceSelection === 'Custom Stitched Blouse'
+          ? shipping.blouseStitching.bust.trim().slice(0, 16)
+          : '',
+      sleeveLength:
+        shipping.blouseStitching.blousePieceSelection === 'Custom Stitched Blouse'
+          ? shipping.blouseStitching.sleeveLength.trim().slice(0, 16)
+          : '',
+      unit: shipping.blouseStitching.unit === 'cm' ? 'cm' : 'in',
+      notes:
+        shipping.blouseStitching.blousePieceSelection === 'Custom Stitched Blouse'
+          ? shipping.blouseStitching.notes.trim().slice(0, 240)
+          : '',
+    };
 
     const orderDoc: Order = {
       id: orderId,
@@ -412,7 +462,7 @@ export default function App() {
       postalCode: shipping.postalCode.slice(0, 24),
       paymentMethod: shipping.paymentMethod,
       paymentStatus: shipping.paymentMethod === 'Cash on Delivery' ? 'COD Pending' : 'Paid',
-      items: bagItems.slice(0, 20),
+      items: checkoutItems.slice(0, 20),
       subtotal,
       shippingFee,
       total,
@@ -420,6 +470,7 @@ export default function App() {
       trackingNumber: '',
       courierName: '',
       labelPrinted: false,
+      blouseStitching: sanitizedBlouse,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -431,7 +482,9 @@ export default function App() {
       if (isAdmin) {
         setAdminOrders((prev) => [clientCopy, ...prev]);
       }
-      setBagItems([]);
+      if (!directBuyItem) {
+        setBagItems([]);
+      }
       return clientCopy;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
@@ -635,7 +688,10 @@ export default function App() {
         activeView={activeView}
         onNavigate={handleNavigate}
         bagCount={bagCount}
-        onOpenBag={() => setBagOpen(true)}
+        onOpenBag={() => {
+          setDirectBuyItem(null);
+          setBagOpen(true);
+        }}
         adminTab={adminTab}
         onSelectAdminTab={(nextTab) => {
           setAdminTab(nextTab);
@@ -1187,6 +1243,7 @@ export default function App() {
             initialSariId={tryOnSariId}
             wishlistedIds={wishlistedIds}
             onAddToBag={handleAddToBag}
+            onBuyNow={handleBuyNow}
             onToggleWishlist={(s) => void handleToggleWishlist(s)}
             onViewProvenance={(origin, sariName) =>
               setProvenanceTarget({ origin, sariName, showSwitcher: false })
@@ -1315,8 +1372,12 @@ export default function App() {
 
       <CartCheckoutDrawer
         open={bagOpen}
-        items={bagItems}
-        onClose={() => setBagOpen(false)}
+        items={directBuyItem ? [directBuyItem] : bagItems}
+        isDirectBuy={Boolean(directBuyItem)}
+        onClose={() => {
+          setBagOpen(false);
+          setDirectBuyItem(null);
+        }}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onPlaceOrder={handlePlaceOrder}

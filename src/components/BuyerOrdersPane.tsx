@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Heart, LogOut, MessageSquareQuote, Package, ShoppingBag, Trash2, Truck, User } from 'lucide-react';
+import { Heart, LogOut, MessageSquareQuote, Package, Scissors, ShoppingBag, Trash2, Truck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
+  formatBlouseSummary,
   formatINR,
   formatOrderDate,
   ORDER_STATUS_STEPS,
@@ -227,6 +228,16 @@ export function BuyerOrdersPane({
                       </li>
                     ))}
                   </ul>
+
+                  {order.blouseStitching && (
+                    <div className="flex items-start gap-2 bg-[#FAF9F7] border border-[#1F1D1B]/10 px-3.5 py-2.5 text-xs">
+                      <Scissors className="w-3.5 h-3.5 text-[#7A232E] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="text-[#3F3A35]">
+                        <strong className="text-[#1F1D1B] font-medium">Blouse:</strong>{' '}
+                        {formatBlouseSummary(order.blouseStitching)}
+                      </span>
+                    </div>
+                  )}
 
                   <p className="text-xs text-[#6B655E] pt-2 border-t border-[#1F1D1B]/10">
                     Delivering to {order.buyerName} · {order.shippingAddress}, {order.city}{' '}

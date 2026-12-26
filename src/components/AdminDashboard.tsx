@@ -16,6 +16,7 @@ import { STUDIO_IMAGE_PRESETS } from '../data/catalog';
 import { getReadableErrorMessage } from '../lib/firebase';
 import {
   ADMIN_EMAIL,
+  formatBlouseSummary,
   formatINR,
   formatOrderDate,
   SARI_FABRICS,
@@ -549,6 +550,11 @@ export function AdminDashboard({
                         {order.paymentMethod} · {order.paymentStatus}
                         {order.trackingNumber ? ` · AWB ${order.trackingNumber}` : ''}
                       </p>
+                      {order.blouseStitching && (
+                        <p className="text-[#7A232E] leading-snug pt-0.5">
+                          Blouse: {formatBlouseSummary(order.blouseStitching)}
+                        </p>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 pt-2">
@@ -610,6 +616,11 @@ export function AdminDashboard({
                           <p className="text-[#6B655E] mt-0.5">
                             {order.paymentMethod} · {order.paymentStatus}
                           </p>
+                          {order.blouseStitching && (
+                            <p className="text-[#7A232E] mt-1 max-w-[260px] leading-snug">
+                              Blouse: {formatBlouseSummary(order.blouseStitching)}
+                            </p>
+                          )}
                         </td>
                         <td className="py-4 px-4 text-right font-mono font-medium text-[#1F1D1B] tabular-nums">
                           {formatINR(order.total)}
@@ -1066,6 +1077,12 @@ export function AdminDashboard({
                     </span>
                   </p>
                 ))}
+                {labelOrder.blouseStitching && (
+                  <p className="text-[11px] text-[#3F3A35] mt-2 pt-2 border-t border-[#1F1D1B]/10">
+                    <span className="font-semibold">Blouse:</span>{' '}
+                    {formatBlouseSummary(labelOrder.blouseStitching)}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col items-center pt-1">

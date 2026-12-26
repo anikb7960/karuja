@@ -25,6 +25,22 @@ export type PaymentMethod = 'Card (Verified)' | 'UPI Instant' | 'Cash on Deliver
 export type PaymentStatus = 'Paid' | 'COD Pending';
 export type OrderStatus = 'Confirmed' | 'Packed' | 'Dispatched' | 'Delivered';
 
+export const BLOUSE_PIECE_OPTIONS = [
+  'Unstitched Blouse Piece (Included)',
+  'Custom Stitched Blouse',
+  'No Blouse Piece Needed',
+] as const;
+export type BlousePieceSelection = (typeof BLOUSE_PIECE_OPTIONS)[number];
+export type MeasurementUnit = 'in' | 'cm';
+
+export interface BlouseMeasurements {
+  blousePieceSelection: BlousePieceSelection;
+  bust: string;
+  sleeveLength: string;
+  unit: MeasurementUnit;
+  notes: string;
+}
+
 export const ORDER_STATUS_STEPS: OrderStatus[] = [
   'Confirmed',
   'Packed',
@@ -89,6 +105,7 @@ export interface Order {
   trackingNumber: string;
   courierName: string;
   labelPrinted: boolean;
+  blouseStitching?: BlouseMeasurements;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -191,4 +208,14 @@ export function formatOrderDate(value: unknown): string {
     });
   }
   return 'Recent';
+}
+
+export function formatBlouseSummary(blouse?: BlouseMeasurements): string {
+  if (!blouse) return '';
+  if (blouse.blousePieceSelection === 'Custom Stitched Blouse') {
+    const parts = [`Bust ${blouse.bust} ${blouse.unit}`, `Sleeve ${blouse.sleeveLength} ${blouse.unit}`];
+    if (blouse.notes.trim()) parts.push(blouse.notes.trim());
+    return `Custom Stitched Blouse (${parts.join(' · ')})`;
+  }
+  return blouse.blousePieceSelection;
 }

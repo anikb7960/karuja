@@ -106,7 +106,7 @@ service cloud.firestore {
         'shippingAddress', 'city', 'postalCode', 'paymentMethod',
         'paymentStatus', 'items', 'subtotal', 'shippingFee', 'total',
         'status', 'trackingNumber', 'courierName', 'labelPrinted',
-        'createdAt', 'updatedAt'
+        'blouseStitching', 'createdAt', 'updatedAt'
       ])
       && data.id == orderId
       && isValidId(data.id)
@@ -131,6 +131,26 @@ service cloud.firestore {
       && isBoundedString(data.trackingNumber, 0, 64)
       && isBoundedString(data.courierName, 0, 64)
       && data.labelPrinted is bool
+      && (
+        !('blouseStitching' in data) || (
+          data.blouseStitching is map
+          && data.blouseStitching.keys().hasAll([
+            'blousePieceSelection', 'bust', 'sleeveLength', 'unit', 'notes'
+          ])
+          && data.blouseStitching.keys().hasOnly([
+            'blousePieceSelection', 'bust', 'sleeveLength', 'unit', 'notes'
+          ])
+          && data.blouseStitching.blousePieceSelection in [
+            'Unstitched Blouse Piece (Included)',
+            'Custom Stitched Blouse',
+            'No Blouse Piece Needed'
+          ]
+          && isBoundedString(data.blouseStitching.bust, 0, 16)
+          && isBoundedString(data.blouseStitching.sleeveLength, 0, 16)
+          && data.blouseStitching.unit in ['in', 'cm']
+          && isBoundedString(data.blouseStitching.notes, 0, 240)
+        )
+      )
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }

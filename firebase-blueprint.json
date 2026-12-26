@@ -91,6 +91,24 @@
         "trackingNumber": { "type": "string", "minLength": 0, "maxLength": 64 },
         "courierName": { "type": "string", "minLength": 0, "maxLength": 64 },
         "labelPrinted": { "type": "boolean" },
+        "blouseStitching": {
+          "type": "object",
+          "properties": {
+            "blousePieceSelection": {
+              "type": "string",
+              "enum": [
+                "Unstitched Blouse Piece (Included)",
+                "Custom Stitched Blouse",
+                "No Blouse Piece Needed"
+              ]
+            },
+            "bust": { "type": "string", "minLength": 0, "maxLength": 16 },
+            "sleeveLength": { "type": "string", "minLength": 0, "maxLength": 16 },
+            "unit": { "type": "string", "enum": ["in", "cm"] },
+            "notes": { "type": "string", "minLength": 0, "maxLength": 240 }
+          },
+          "required": ["blousePieceSelection", "bust", "sleeveLength", "unit", "notes"]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

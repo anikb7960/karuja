@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
+  CreditCard,
   Download,
   Heart,
   RotateCcw,
@@ -23,6 +24,7 @@ interface VirtualTryOnStudioProps {
   initialSariId?: string;
   wishlistedIds: Set<string>;
   onAddToBag: (sari: Sari) => void;
+  onBuyNow: (sari: Sari) => void;
   onToggleWishlist: (sari: Sari) => void;
   onViewProvenance: (origin: string, sariName: string) => void;
   onBackToCollection?: () => void;
@@ -219,6 +221,7 @@ export function VirtualTryOnStudio({
   initialSariId,
   wishlistedIds,
   onAddToBag,
+  onBuyNow,
   onToggleWishlist,
   onViewProvenance,
   onBackToCollection,
@@ -675,32 +678,43 @@ export function VirtualTryOnStudio({
               </div>
             </dl>
 
-            <div className="flex items-stretch gap-2.5">
+            <div className="space-y-2.5">
               <button
                 type="button"
                 disabled={!inStock}
-                onClick={() => onAddToBag(selectedSari)}
-                className="flex-1 min-h-[48px] py-3 px-5 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                onClick={() => onBuyNow(selectedSari)}
+                className="w-full min-h-[48px] py-3 px-5 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
               >
-                <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                {inStock ? `Add to Bag · ${formatINR(selectedSari.price)}` : 'Sold Out'}
+                <CreditCard className="w-4 h-4" aria-hidden="true" />
+                {inStock ? `Buy Now · ${formatINR(selectedSari.price)}` : 'Sold Out'}
               </button>
-              <button
-                type="button"
-                onClick={() => onToggleWishlist(selectedSari)}
-                aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                className={`min-h-[48px] px-4 inline-flex items-center justify-center gap-2 border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  isWishlisted
-                    ? 'border-[#7A232E] text-[#7A232E] bg-[#7A232E]/5'
-                    : 'border-[#1F1D1B]/20 text-[#1F1D1B] bg-[#FAF9F7] hover:border-[#1F1D1B]'
-                }`}
-              >
-                <Heart
-                  className={`w-4 h-4 ${isWishlisted ? 'fill-[#7A232E]' : ''}`}
-                  aria-hidden="true"
-                />
-                <span className="hidden sm:inline">{isWishlisted ? 'Saved' : 'Save'}</span>
-              </button>
+              <div className="flex items-stretch gap-2.5">
+                <button
+                  type="button"
+                  disabled={!inStock}
+                  onClick={() => onAddToBag(selectedSari)}
+                  className="flex-1 min-h-[46px] py-2.5 px-5 bg-[#1F1D1B] text-[#FAF9F7] text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A232E] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                  {inStock ? 'Add to Bag' : 'Unavailable'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleWishlist(selectedSari)}
+                  aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                  className={`min-h-[46px] px-4 inline-flex items-center justify-center gap-2 border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    isWishlisted
+                      ? 'border-[#7A232E] text-[#7A232E] bg-[#7A232E]/5'
+                      : 'border-[#1F1D1B]/20 text-[#1F1D1B] bg-[#FAF9F7] hover:border-[#1F1D1B]'
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isWishlisted ? 'fill-[#7A232E]' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline">{isWishlisted ? 'Saved' : 'Save'}</span>
+                </button>
+              </div>
             </div>
             <p className="text-[11px] text-[#6B655E] mt-3">
               Insured delivery across India · Complimentary shipping above{' '}
@@ -889,18 +903,25 @@ export function VirtualTryOnStudio({
             </div>
           )}
 
-          {/* Secondary quick-add below drape controls */}
-          <div className="pt-2">
+          {/* Secondary quick-buy & add below drape controls */}
+          <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={!inStock}
+              onClick={() => onBuyNow(selectedSari)}
+              className="w-full min-h-[46px] py-3 px-5 bg-[#7A232E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4" aria-hidden="true" />
+              {inStock ? `Buy Now · ${formatINR(selectedSari.price)}` : 'Sold Out'}
+            </button>
             <button
               type="button"
               disabled={!inStock}
               onClick={() => onAddToBag(selectedSari)}
-              className="w-full min-h-[46px] py-3 px-6 bg-[#1F1D1B] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A232E] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="w-full min-h-[46px] py-3 px-5 bg-[#1F1D1B] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A232E] disabled:bg-[#B8B1A8] disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-              {inStock
-                ? `Add ${selectedSari.name} · ${formatINR(selectedSari.price)}`
-                : 'Sold Out'}
+              {inStock ? 'Add to Bag' : 'Unavailable'}
             </button>
           </div>
 

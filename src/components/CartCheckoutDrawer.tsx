@@ -1,10 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Minus, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Check, Minus, Plus, Scissors, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
+  BLOUSE_PIECE_OPTIONS,
   FLAT_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
+  formatBlouseSummary,
   formatINR,
+  type BlouseMeasurements,
+  type BlousePieceSelection,
   type CartItem,
+  type MeasurementUnit,
   type Order,
   type PaymentMethod,
 } from '../types';
@@ -16,6 +21,7 @@ import { SariImage } from './SariImage';
 interface CartCheckoutDrawerProps {
   open: boolean;
   items: CartItem[];
+  isDirectBuy?: boolean;
   onClose: () => void;
   onUpdateQty: (sariId: string, delta: number) => void;
   onRemoveItem: (sariId: string) => void;
@@ -27,6 +33,7 @@ interface CartCheckoutDrawerProps {
     city: string;
     postalCode: string;
     paymentMethod: PaymentMethod;
+    blouseStitching: BlouseMeasurements;
   }) => Promise<Order>;
   onViewOrders: () => void;
 }
@@ -34,6 +41,7 @@ interface CartCheckoutDrawerProps {
 export function CartCheckoutDrawer({
   open,
   items,
+  isDirectBuy = false,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -49,6 +57,13 @@ export function CartCheckoutDrawer({
   const [postalCode, setPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI Instant');
   const [cardLast4, setCardLast4] = useState('');
+  const [blousePieceSelection, setBlousePieceSelection] = useState<BlousePieceSelection>(
+    'Unstitched Blouse Piece (Included)'
+  );
+  const [measurementUnit, setMeasurementUnit] = useState<MeasurementUnit>('in');
+  const [bust, setBust] = useState('');
+  const [sleeveLength, setSleeveLength] = useState('');
+  const [stitchingNotes, setStitchingNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -62,9 +77,26 @@ export function CartCheckoutDrawer({
     setCity('');
     setPostalCode('');
     setCardLast4('');
+    setBlousePieceSelection('Unstitched Blouse Piece (Included)');
+    setMeasurementUnit('in');
+    setBust('');
+    setSleeveLength('');
+    setStitchingNotes('');
     setError(null);
     setConfirmedOrder(null);
   }, [user?.uid, user?.displayName]);
+
+  // Open straight on Checkout step when triggered via direct Buy Now
+  useEffect(() => {
+    if (!open) return;
+    if (isDirectBuy && items.length > 0 && !confirmedOrder) {
+      setStep('checkout');
+      setError(null);
+    } else if (!isDirectBuy && !confirmedOrder) {
+      setStep('bag');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isDirectBuy]);
 
   if (!open) return null;
 
@@ -107,6 +139,38 @@ export function CartCheckoutDrawer({
     if (city.trim().length < 2) return setError('Enter your city.');
     if (postalCode.trim().length < 3) return setError('Enter a valid postal / PIN code.');
 
+    const cleanBust = bust.trim();
+    const cleanSleeve = sleeveLength.trim();
+    if (blousePieceSelection === 'Custom Stitched Blouse') {
+      const bustNum = Number(cleanBust);
+      const sleeveNum = Number(cleanSleeve);
+      const [bustMin, bustMax] = measurementUnit === 'in' ? [24, 60] : [60, 155];
+      const [sleeveMin, sleeveMax] = measurementUnit === 'in' ? [1, 30] : [2, 76];
+
+      if (!cleanBust || Number.isNaN(bustNum) || bustNum < bustMin || bustNum > bustMax) {
+        return setError(
+          `Enter a valid bust measurement between ${bustMin} and ${bustMax} ${measurementUnit}.`
+        );
+      }
+      if (!cleanSleeve || Number.isNaN(sleeveNum) || sleeveNum < sleeveMin || sleeveNum > sleeveMax) {
+        return setError(
+          `Enter a valid sleeve length between ${sleeveMin} and ${sleeveMax} ${measurementUnit}.`
+        );
+      }
+    }
+
+    const blouseStitching: BlouseMeasurements = {
+      blousePieceSelection,
+      bust: blousePieceSelection === 'Custom Stitched Blouse' ? cleanBust.slice(0, 16) : '',
+      sleeveLength:
+        blousePieceSelection === 'Custom Stitched Blouse' ? cleanSleeve.slice(0, 16) : '',
+      unit: measurementUnit,
+      notes:
+        blousePieceSelection === 'Custom Stitched Blouse'
+          ? stitchingNotes.trim().slice(0, 240)
+          : '',
+    };
+
     setSubmitting(true);
     try {
       const order = await onPlaceOrder({
@@ -117,6 +181,7 @@ export function CartCheckoutDrawer({
         city: city.trim(),
         postalCode: postalCode.trim(),
         paymentMethod,
+        blouseStitching,
       });
       setConfirmedOrder(order);
       setStep('confirmed');
@@ -276,6 +341,30 @@ export function CartCheckoutDrawer({
                 </span>
               </div>
 
+              {isDirectBuy && items.length > 0 && (
+                <div className="flex items-center gap-3 p-3 bg-white border border-[#1F1D1B]/10">
+                  <div className="w-12 h-16 bg-[#F3F1ED] shrink-0 overflow-hidden">
+                    <SariImage
+                      src={items[0].imageUrl}
+                      alt={items[0].name}
+                      label={items[0].name}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-medium tracking-wider uppercase text-[#7A232E]">
+                      Direct Purchase
+                    </p>
+                    <p className="text-xs font-semibold text-[#1F1D1B] truncate">{items[0].name}</p>
+                    <p className="text-[11px] text-[#6B655E]">
+                      {items[0].fabric} · {items[0].colorName} · Qty {items[0].quantity}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-[#1F1D1B] tabular-nums shrink-0">
+                    {formatINR(items[0].price * items[0].quantity)}
+                  </span>
+                </div>
+              )}
+
               {!user && (
                 <div className="p-4 bg-white border border-[#1F1D1B]/15 flex items-center justify-between gap-4">
                   <p className="text-xs text-[#3F3A35]">
@@ -366,7 +455,144 @@ export function CartCheckoutDrawer({
                 </div>
               </div>
 
-              <div className="pt-2">
+              {/* Blouse Piece & Custom Stitching Section */}
+              <div className="pt-2 border-t border-[#1F1D1B]/10 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Scissors className="w-3.5 h-3.5 text-[#7A232E] shrink-0" aria-hidden="true" />
+                    <p className="text-xs font-medium text-[#1F1D1B]">
+                      Blouse Piece &amp; Stitching
+                    </p>
+                  </div>
+                  {blousePieceSelection === 'Custom Stitched Blouse' && (
+                    <div
+                      role="group"
+                      aria-label="Measurement unit"
+                      className="inline-flex border border-[#1F1D1B]/15 bg-white text-[11px] font-mono"
+                    >
+                      {(['in', 'cm'] as MeasurementUnit[]).map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => setMeasurementUnit(u)}
+                          className={`px-2.5 py-1 transition-colors cursor-pointer ${
+                            measurementUnit === u
+                              ? 'bg-[#1F1D1B] text-[#FAF9F7]'
+                              : 'text-[#6B655E] hover:text-[#1F1D1B]'
+                          }`}
+                        >
+                          {u}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2">
+                  {BLOUSE_PIECE_OPTIONS.map((option) => {
+                    const helperText =
+                      option === 'Unstitched Blouse Piece (Included)'
+                        ? 'Folded with sari'
+                        : option === 'Custom Stitched Blouse'
+                          ? 'Tailored to measure'
+                          : 'Sari drape only';
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setBlousePieceSelection(option)}
+                        className={`w-full px-4 py-3 text-left text-xs font-medium border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          blousePieceSelection === option
+                            ? 'border-[#7A232E] bg-[#7A232E]/5 text-[#1F1D1B]'
+                            : 'border-[#1F1D1B]/15 bg-white text-[#6B655E] hover:border-[#1F1D1B]/40'
+                        }`}
+                      >
+                        <span>{option}</span>
+                        <span className="font-mono text-[11px] shrink-0">{helperText}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {blousePieceSelection === 'Custom Stitched Blouse' && (
+                  <div className="p-4 bg-white border border-[#1F1D1B]/15 space-y-3.5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
+                          htmlFor="co-bust"
+                        >
+                          Bust ({measurementUnit})
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="co-bust"
+                            type="text"
+                            inputMode="decimal"
+                            required
+                            maxLength={16}
+                            value={bust}
+                            onChange={(e) =>
+                              setBust(e.target.value.replace(/[^0-9.]/g, '').slice(0, 6))
+                            }
+                            placeholder={measurementUnit === 'in' ? '34' : '86'}
+                            className="w-full pl-3.5 pr-9 py-2.5 text-sm font-mono bg-[#FAF9F7] border border-[#1F1D1B]/20 focus:outline-none focus:border-[#7A232E]"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-[#6B655E]">
+                            {measurementUnit}
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <label
+                          className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
+                          htmlFor="co-sleeve"
+                        >
+                          Sleeve Length ({measurementUnit})
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="co-sleeve"
+                            type="text"
+                            inputMode="decimal"
+                            required
+                            maxLength={16}
+                            value={sleeveLength}
+                            onChange={(e) =>
+                              setSleeveLength(e.target.value.replace(/[^0-9.]/g, '').slice(0, 6))
+                            }
+                            placeholder={measurementUnit === 'in' ? '10' : '25'}
+                            className="w-full pl-3.5 pr-9 py-2.5 text-sm font-mono bg-[#FAF9F7] border border-[#1F1D1B]/20 focus:outline-none focus:border-[#7A232E]"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-[#6B655E]">
+                            {measurementUnit}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        className="block text-[11px] text-[#6B655E] mb-1"
+                        htmlFor="co-stitch-notes"
+                      >
+                        Tailoring notes (optional — neckline, padding, fit preference)
+                      </label>
+                      <input
+                        id="co-stitch-notes"
+                        type="text"
+                        maxLength={240}
+                        value={stitchingNotes}
+                        onChange={(e) => setStitchingNotes(e.target.value)}
+                        placeholder="e.g. Sweetheart front, deep U back, padded"
+                        className="w-full px-3.5 py-2 text-xs bg-[#FAF9F7] border border-[#1F1D1B]/20 focus:outline-none focus:border-[#7A232E]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-[#1F1D1B]/10">
                 <p className="text-xs font-medium text-[#1F1D1B] mb-2">Payment Method</p>
                 <div className="grid grid-cols-1 gap-2">
                   {(['UPI Instant', 'Card (Verified)', 'Cash on Delivery'] as PaymentMethod[]).map(
@@ -444,6 +670,14 @@ export function CartCheckoutDrawer({
                     {confirmedOrder.shippingAddress}, {confirmedOrder.city} {confirmedOrder.postalCode}
                   </span>
                 </div>
+                {confirmedOrder.blouseStitching && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-[#6B655E] shrink-0">Blouse</span>
+                    <span className="text-[#1F1D1B] font-medium text-right max-w-[240px]">
+                      {formatBlouseSummary(confirmedOrder.blouseStitching)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between pt-2 border-t border-[#1F1D1B]/10">
                   <span className="text-[#1F1D1B] font-semibold">Total Amount</span>
                   <span className="font-mono font-semibold text-[#1F1D1B] tabular-nums">
@@ -509,10 +743,10 @@ export function CartCheckoutDrawer({
               <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setStep('bag')}
+                  onClick={() => (isDirectBuy ? handleClose() : setStep('bag'))}
                   className="px-4 py-3.5 border border-[#1F1D1B]/20 text-xs font-medium text-[#1F1D1B] hover:bg-[#F3F1ED] cursor-pointer"
                 >
-                  Back
+                  {isDirectBuy ? 'Cancel' : 'Back'}
                 </button>
                 <button
                   type="submit"
