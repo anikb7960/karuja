@@ -16,6 +16,7 @@ import { Heart, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { BuyerOrdersPane } from './components/BuyerOrdersPane';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
+import { LoginPage } from './components/LoginPage';
 import { Navbar, type AdminTab, type BuyerTab } from './components/Navbar';
 import { ReviewsSection } from './components/ReviewsSection';
 import { SariImage } from './components/SariImage';
@@ -41,11 +42,15 @@ import {
   type WishlistItem,
 } from './types';
 
-const BAG_STORAGE_KEY = 'katha_loom_bag_v1';
+const LEGACY_BAG_STORAGE_KEY = 'katha_loom_bag_v1';
 
-function loadInitialBag(): CartItem[] {
+function getUserBagKey(uid: string): string {
+  return `katha_loom_bag_v1_${uid}`;
+}
+
+function loadUserBag(uid: string): CartItem[] {
   try {
-    const raw = window.localStorage.getItem(BAG_STORAGE_KEY);
+    const raw = window.localStorage.getItem(getUserBagKey(uid));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -59,7 +64,8 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>('collection');
   const [bagOpen, setBagOpen] = useState(false);
-  const [bagItems, setBagItems] = useState<CartItem[]>(loadInitialBag);
+  const [bagItems, setBagItems] = useState<CartItem[]>([]);
+  const [loadedBagUid, setLoadedBagUid] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Catalog & reviews from Firestore (falls back cleanly to curated starter set before admin seeds)
@@ -100,14 +106,36 @@ export default function App() {
     }, 2800);
   }, []);
 
-  // Persist shopping bag to localStorage
+  // Load strictly the signed-in user's bag; clear completely when signed out
   useEffect(() => {
     try {
-      window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bagItems));
+      window.localStorage.removeItem(LEGACY_BAG_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (!authReady) return;
+
+    if (!user) {
+      setBagItems([]);
+      setLoadedBagUid(null);
+      setWishlistOnly(false);
+      return;
+    }
+
+    setBagItems(loadUserBag(user.uid));
+    setLoadedBagUid(user.uid);
+  }, [authReady, user]);
+
+  // Persist shopping bag strictly under the matching authenticated user's UID
+  useEffect(() => {
+    if (!user || loadedBagUid !== user.uid) return;
+    try {
+      window.localStorage.setItem(getUserBagKey(user.uid), JSON.stringify(bagItems));
     } catch {
       // Ignore storage quota errors
     }
-  }, [bagItems]);
+  }, [user, loadedBagUid, bagItems]);
 
   // Fetch public catalog & reviews once auth readiness settles
   const fetchCatalogAndReviews = useCallback(async () => {
@@ -249,33 +277,56 @@ export default function App() {
     }
   };
 
-  // Shopping bag actions
-  const handleAddToBag = (sari: Sari) => {
+  // Shopping bag actions (strictly scoped to signed-in user)
+  const addItemForUser = (uid: string, sari: Sari) => {
     setBagItems((prev) => {
-      const existing = prev.find((i) => i.sariId === sari.id);
-      if (existing) {
-        return prev.map((i) =>
-          i.sariId === sari.id ? { ...i, quantity: Math.min(10, i.quantity + 1) } : i
-        );
+      const base = loadedBagUid === uid ? prev : loadUserBag(uid);
+      const existing = base.find((i) => i.sariId === sari.id);
+      const next = existing
+        ? base.map((i) =>
+            i.sariId === sari.id ? { ...i, quantity: Math.min(10, i.quantity + 1) } : i
+          )
+        : [
+            ...base,
+            {
+              sariId: sari.id,
+              sku: sari.sku,
+              name: sari.name,
+              fabric: sari.fabric,
+              colorName: sari.colorName,
+              price: sari.price,
+              quantity: 1,
+              imageUrl: sari.imageUrl,
+            },
+          ];
+      try {
+        window.localStorage.setItem(getUserBagKey(uid), JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
       }
-      return [
-        ...prev,
-        {
-          sariId: sari.id,
-          sku: sari.sku,
-          name: sari.name,
-          fabric: sari.fabric,
-          colorName: sari.colorName,
-          price: sari.price,
-          quantity: 1,
-          imageUrl: sari.imageUrl,
-        },
-      ];
+      return next;
     });
+    setLoadedBagUid(uid);
     showToast(`Added ${sari.name} to bag`);
   };
 
+  const handleAddToBag = (sari: Sari) => {
+    if (!user) {
+      void (async () => {
+        const signedIn = await signInWithGoogle();
+        if (!signedIn) {
+          showToast('Sign in with Google to add items to your bag');
+          return;
+        }
+        addItemForUser(signedIn.uid, sari);
+      })();
+      return;
+    }
+    addItemForUser(user.uid, sari);
+  };
+
   const handleUpdateQty = (sariId: string, delta: number) => {
+    if (!user) return;
     setBagItems((prev) =>
       prev
         .map((item) =>
@@ -286,6 +337,7 @@ export default function App() {
   };
 
   const handleRemoveItem = (sariId: string) => {
+    if (!user) return;
     setBagItems((prev) => prev.filter((item) => item.sariId !== sariId));
   };
 
@@ -1166,6 +1218,19 @@ export default function App() {
           />
         )}
 
+        {activeView === 'login' && (
+          <LoginPage
+            initialRole="customer"
+            onCustomerAuthenticated={() => {
+              setBuyerTab('account');
+              handleNavigate('orders');
+            }}
+            onAdminAuthenticated={() => {
+              handleNavigate('admin');
+            }}
+          />
+        )}
+
         {activeView === 'admin' && (
           <AdminDashboard
             saris={displaySaris}
@@ -1181,6 +1246,10 @@ export default function App() {
             onTabChange={setAdminTab}
             openAddSariRequest={openAddSariRequest}
             onClearAddSariRequest={() => setOpenAddSariRequest(false)}
+            onCustomerAuthenticated={() => {
+              setBuyerTab('account');
+              handleNavigate('orders');
+            }}
           />
         )}
       </main>

@@ -126,7 +126,7 @@ export interface StylistAdvice {
   footwear: string;
 }
 
-export type AppView = 'collection' | 'tryon' | 'orders' | 'admin';
+export type AppView = 'collection' | 'tryon' | 'orders' | 'admin' | 'login';
 
 export enum OperationType {
   CREATE = 'create',

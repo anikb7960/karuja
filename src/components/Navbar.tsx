@@ -2,11 +2,10 @@ import {
   Camera,
   Heart,
   LayoutGrid,
+  LogIn,
   LogOut,
-  MessageSquareQuote,
   Package,
   PlusSquare,
-  ShieldCheck,
   ShoppingBag,
   Store,
   User,
@@ -55,7 +54,9 @@ export function Navbar({
     { label: 'Try-On', view: 'tryon' },
     { label: 'Reviews', view: 'collection', anchor: 'reviews-section' },
     { label: 'My Orders', view: 'orders' },
-    { label: 'Admin', view: 'admin' },
+    adminSession
+      ? { label: 'Admin', view: 'admin' }
+      : { label: 'Login', view: 'login' },
   ];
 
   // Role-specific mobile bottom navigation bar
@@ -154,13 +155,6 @@ export function Navbar({
             onPress: () => onNavigate('tryon'),
           },
           {
-            id: 'guest-reviews',
-            label: 'Reviews',
-            icon: MessageSquareQuote,
-            isActive: false,
-            onPress: () => onNavigate('collection', 'reviews-section'),
-          },
-          {
             id: 'guest-orders',
             label: 'Orders',
             icon: Package,
@@ -168,11 +162,11 @@ export function Navbar({
             onPress: () => onNavigate('orders'),
           },
           {
-            id: 'guest-admin',
-            label: 'Admin',
-            icon: ShieldCheck,
-            isActive: activeView === 'admin',
-            onPress: () => onNavigate('admin'),
+            id: 'guest-login',
+            label: 'Login',
+            icon: LogIn,
+            isActive: activeView === 'login' || activeView === 'admin',
+            onPress: () => onNavigate('login'),
           },
         ];
 
@@ -245,7 +239,11 @@ export function Navbar({
         aria-label={navLabel}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-[#FAF9F7]/95 backdrop-blur-md border-t border-[#1F1D1B]/12"
       >
-        <div className="grid grid-cols-5 h-14">
+        <div
+          className={`grid h-14 ${
+            mobileTabs.length === 4 ? 'grid-cols-4' : 'grid-cols-5'
+          }`}
+        >
           {mobileTabs.map((item) => {
             const Icon = item.icon;
             return (

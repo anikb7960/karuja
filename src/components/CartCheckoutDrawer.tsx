@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Minus, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   FLAT_SHIPPING_FEE,
@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getReadableErrorMessage } from '../lib/firebase';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { SariImage } from './SariImage';
 
 interface CartCheckoutDrawerProps {
@@ -51,6 +52,19 @@ export function CartCheckoutDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  // Reset checkout draft and receipt whenever the authenticated account changes
+  useEffect(() => {
+    setStep('bag');
+    setBuyerName(user?.displayName || '');
+    setPhone('');
+    setShippingAddress('');
+    setCity('');
+    setPostalCode('');
+    setCardLast4('');
+    setError(null);
+    setConfirmedOrder(null);
+  }, [user?.uid, user?.displayName]);
 
   if (!open) return null;
 
@@ -139,7 +153,7 @@ export function CartCheckoutDrawer({
               {step === 'checkout' && 'Secure Checkout'}
               {step === 'confirmed' && 'Order Confirmed'}
             </h2>
-            {step === 'bag' && (
+            {step === 'bag' && user && (
               <p className="text-xs text-[#6B655E] tabular-nums">
                 {items.reduce((sum, i) => sum + i.quantity, 0)} item(s) selected
               </p>
@@ -157,9 +171,28 @@ export function CartCheckoutDrawer({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
-          {step === 'bag' && (
+          {!user ? (
+            <div className="h-full flex flex-col items-center justify-center text-center py-16">
+              <p className="text-xs text-[#6B655E] mb-2">Customer Bag</p>
+              <h3 className="font-serif text-3xl font-semibold text-[#1F1D1B] mb-2.5">
+                Sign in to view your bag
+              </h3>
+              <p className="text-sm text-[#6B655E] max-w-xs leading-relaxed mb-7">
+                Sign in with your Google account so your selected saris and checkout details stay
+                private to your account.
+              </p>
+              <div className="w-full max-w-[260px]">
+                <GoogleSignInButton
+                  label="Continue with Google"
+                  onClick={() => void signInWithGoogle()}
+                />
+              </div>
+            </div>
+          ) : (
             <>
-              {items.length === 0 ? (
+              {step === 'bag' && (
+                <>
+                  {items.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-16">
                   <p className="font-serif text-2xl text-[#1F1D1B] mb-2">Your bag is empty</p>
                   <p className="text-sm text-[#6B655E] max-w-xs mb-6">
@@ -248,13 +281,11 @@ export function CartCheckoutDrawer({
                   <p className="text-xs text-[#3F3A35]">
                     Sign in with Google to verify your order and track dispatch.
                   </p>
-                  <button
-                    type="button"
+                  <GoogleSignInButton
+                    label="Continue with Google"
+                    fullWidth={false}
                     onClick={() => void signInWithGoogle()}
-                    className="px-4 py-2 text-xs font-medium bg-[#1F1D1B] text-white whitespace-nowrap shrink-0 hover:bg-[#7A232E] cursor-pointer"
-                  >
-                    Continue with Google
-                  </button>
+                  />
                 </div>
               )}
 
@@ -442,10 +473,12 @@ export function CartCheckoutDrawer({
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* Footer Totals */}
-        {step !== 'confirmed' && items.length > 0 && (
+        {user && step !== 'confirmed' && items.length > 0 && (
           <div className="px-5 sm:px-6 pt-4 pb-4 pb-safe border-t border-[#1F1D1B]/10 bg-white space-y-3.5 shrink-0">
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-[#6B655E]">

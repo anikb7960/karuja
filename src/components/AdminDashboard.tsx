@@ -2,16 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   Check,
   Edit3,
-  Eye,
-  EyeOff,
   LogOut,
   Plus,
   Printer,
-  ShieldCheck,
   Trash2,
   Truck,
   X,
 } from 'lucide-react';
+import { LoginPage } from './LoginPage';
 import { useAuth } from '../context/AuthContext';
 import { STUDIO_IMAGE_PRESETS } from '../data/catalog';
 import { getReadableErrorMessage } from '../lib/firebase';
@@ -50,6 +48,7 @@ interface AdminDashboardProps {
   onTabChange?: (tab: 'orders' | 'catalog') => void;
   openAddSariRequest?: boolean;
   onClearAddSariRequest?: () => void;
+  onCustomerAuthenticated?: () => void;
 }
 
 const EMPTY_SARI_FORM = {
@@ -114,6 +113,7 @@ export function AdminDashboard({
   onTabChange,
   openAddSariRequest = false,
   onClearAddSariRequest,
+  onCustomerAuthenticated,
 }: AdminDashboardProps) {
   const {
     user,
@@ -122,11 +122,6 @@ export function AdminDashboard({
     logOut,
     adminSession,
     adminAuthReady,
-    adminConfigured,
-    adminAuthError,
-    clearAdminAuthError,
-    adminSignIn,
-    adminSetup,
     adminLogOut,
   } = useAuth();
   const [internalTab, setInternalTab] = useState<'orders' | 'catalog'>('orders');
@@ -138,14 +133,6 @@ export function AdminDashboard({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
-
-  // Admin credential form state
-  const [adminUsername, setAdminUsername] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [localAuthError, setLocalAuthError] = useState<string | null>(null);
-  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // Listing form state
   const [formOpen, setFormOpen] = useState(false);
@@ -177,48 +164,6 @@ export function AdminDashboard({
     }
   }, [openAddSariRequest, adminSession, saris.length, onClearAddSariRequest]);
 
-  const handleAdminAuthSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setLocalAuthError(null);
-    clearAdminAuthError();
-
-    const cleanUser = adminUsername.trim();
-    if (!cleanUser || !adminPassword) {
-      setLocalAuthError('Please enter both username and password.');
-      return;
-    }
-
-    if (!adminConfigured) {
-      if (cleanUser.length < 3) {
-        setLocalAuthError('Username must be at least 3 characters.');
-        return;
-      }
-      if (adminPassword.length < 8) {
-        setLocalAuthError('Password must be at least 8 characters.');
-        return;
-      }
-      if (adminPassword !== confirmPassword) {
-        setLocalAuthError('Passwords do not match.');
-        return;
-      }
-      setAuthSubmitting(true);
-      const ok = await adminSetup(cleanUser, adminPassword);
-      setAuthSubmitting(false);
-      if (ok) {
-        setAdminPassword('');
-        setConfirmPassword('');
-      }
-      return;
-    }
-
-    setAuthSubmitting(true);
-    const ok = await adminSignIn(cleanUser, adminPassword);
-    setAuthSubmitting(false);
-    if (ok) {
-      setAdminPassword('');
-    }
-  };
-
   if (!adminAuthReady) {
     return (
       <section className="max-w-md mx-auto px-4 md:px-6 py-24 text-center">
@@ -228,133 +173,14 @@ export function AdminDashboard({
   }
 
   if (!adminSession) {
-    const displayedError = localAuthError || adminAuthError;
-    const isFirstRunSetup = !adminConfigured;
-
     return (
-      <section className="max-w-md mx-auto px-4 md:px-6 py-16 md:py-24">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 mx-auto mb-5 bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center text-[#7A232E]">
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <p className="text-xs text-[#6B655E] mb-2">
-            {isFirstRunSetup ? 'First-Time Admin Setup' : 'Store Administration'}
-          </p>
-          <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B] mb-3">
-            {isFirstRunSetup ? 'Claim Admin Account' : 'Admin Sign In'}
-          </h1>
-          <p className="text-sm text-[#6B655E] leading-relaxed">
-            {isFirstRunSetup
-              ? 'Create your admin username and password to secure the fulfillment console. You can also set ADMIN_USERNAME and ADMIN_PASSWORD in environment secrets.'
-              : 'Sign in with your administrator username and password to manage sari listings, print labels, and dispatch orders.'}
-          </p>
-        </div>
-
-        <form
-          onSubmit={(e) => void handleAdminAuthSubmit(e)}
-          className="bg-white border border-[#1F1D1B]/10 p-6 sm:p-8 space-y-5"
-        >
-          <div>
-            <label
-              htmlFor="admin-username"
-              className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
-            >
-              Username
-            </label>
-            <input
-              id="admin-username"
-              type="text"
-              required
-              autoComplete="username"
-              maxLength={40}
-              value={adminUsername}
-              onChange={(e) => setAdminUsername(e.target.value)}
-              placeholder={isFirstRunSetup ? 'Choose an admin username' : 'Enter username'}
-              className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="admin-password"
-              className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
-            >
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="admin-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete={isFirstRunSetup ? 'new-password' : 'current-password'}
-                maxLength={128}
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                placeholder={isFirstRunSetup ? 'Minimum 8 characters' : 'Enter password'}
-                className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-0 top-0 bottom-0 w-11 flex items-center justify-center text-[#6B655E] hover:text-[#1F1D1B] cursor-pointer"
-              >
-                {showPassword ? (
-                  <EyeOff className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="w-4 h-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {isFirstRunSetup && (
-            <div>
-              <label
-                htmlFor="admin-confirm-password"
-                className="block text-xs font-medium text-[#1F1D1B] mb-1.5"
-              >
-                Confirm Password
-              </label>
-              <input
-                id="admin-confirm-password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="new-password"
-                maxLength={128}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FAF9F7] border border-[#1F1D1B]/20 text-[#1F1D1B] focus:outline-none focus:border-[#7A232E]"
-              />
-            </div>
-          )}
-
-          {displayedError && (
-            <p role="alert" className="text-xs text-[#7A232E] leading-relaxed">
-              {displayedError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={authSubmitting}
-            className="w-full min-h-[46px] px-6 py-3 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] transition-colors cursor-pointer"
-          >
-            {authSubmitting
-              ? isFirstRunSetup
-                ? 'Saving Credentials…'
-                : 'Signing In…'
-              : isFirstRunSetup
-                ? 'Create Admin & Continue'
-                : 'Sign In to Admin'}
-          </button>
-
-          <p className="text-[11px] text-[#6B655E] text-center pt-1 leading-relaxed">
-            Shoppers sign in separately with a Google account under My Orders or Checkout.
-          </p>
-        </form>
-      </section>
+      <LoginPage
+        initialRole="admin"
+        onCustomerAuthenticated={() => onCustomerAuthenticated?.()}
+        onAdminAuthenticated={() => {
+          // Admin session state updates in AuthContext and renders the console automatically.
+        }}
+      />
     );
   }
 

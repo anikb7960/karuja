@@ -9,6 +9,7 @@ import {
   type Sari,
   type WishlistItem,
 } from '../types';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { SariImage } from './SariImage';
 
 interface BuyerOrdersPaneProps {
@@ -57,13 +58,12 @@ export function BuyerOrdersPane({
           Customers sign in with a Google account to view purchased saris, track dispatch and
           courier numbers, and manage a private wishlist across devices.
         </p>
-        <button
-          type="button"
-          onClick={() => void signInWithGoogle()}
-          className="px-7 py-3.5 text-sm font-medium bg-[#7A232E] text-white hover:bg-[#5E1A23] transition-colors cursor-pointer"
-        >
-          Sign in with Google
-        </button>
+        <div className="max-w-[280px] mx-auto">
+          <GoogleSignInButton
+            label="Sign in with Google"
+            onClick={() => void signInWithGoogle()}
+          />
+        </div>
         {authError && <p className="mt-4 text-xs text-[#7A232E]">{authError}</p>}
       </section>
     );
