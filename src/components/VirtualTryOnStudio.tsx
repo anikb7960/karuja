@@ -370,7 +370,7 @@ export function VirtualTryOnStudio({
     const canvas = canvasRef.current;
     if (!canvas || mode !== 'photo') return;
     const link = document.createElement('a');
-    link.download = `katha-loom-${selectedSari?.id || 'tryon'}.png`;
+    link.download = `karuja-saree-emporium-${selectedSari?.id || 'tryon'}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };

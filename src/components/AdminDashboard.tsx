@@ -9,6 +9,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { BrandLogo, BRAND_NAME } from './BrandMark';
 import { LoginPage } from './LoginPage';
 import { useAuth } from '../context/AuthContext';
 import { STUDIO_IMAGE_PRESETS } from '../data/catalog';
@@ -1006,12 +1007,17 @@ export function AdminDashboard({
             </div>
 
             <div id="printable-shipping-label" className="p-8 text-[#1F1D1B] bg-white space-y-6">
-              <div className="flex items-start justify-between border-b-2 border-[#1F1D1B] pb-4">
-                <div>
-                  <h2 className="font-serif text-3xl font-bold tracking-tight">Katha &amp; Loom</h2>
-                  <p className="text-[11px] text-[#6B655E]">
-                    Atelier Dispatch · 12 Kala Ghoda Fort, Mumbai 400001
-                  </p>
+              <div className="flex items-start justify-between border-b-2 border-[#1F1D1B] pb-4 gap-3">
+                <div className="flex items-center gap-3">
+                  <BrandLogo size="md" />
+                  <div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-[0.04em] leading-tight">
+                      {BRAND_NAME}
+                    </h2>
+                    <p className="text-[11px] text-[#6B655E]">
+                      Atelier Dispatch · 12 Kala Ghoda Fort, Mumbai 400001
+                    </p>
+                  </div>
                 </div>
                 <div className="text-right">
                   <p className="font-mono text-sm font-bold">

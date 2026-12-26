@@ -290,7 +290,7 @@ app.post('/api/stylist', async (req, res) => {
       model: 'gemini-helium',
       input: prompt,
       system_instruction:
-        'You are the head sari stylist at Katha & Loom, a luxury heritage and modern sari boutique. Return crisp, practical styling notes.',
+        'You are the head sari stylist at KARUJA SAREE EMPORIUM, a luxury heritage and modern sari boutique. Return crisp, practical styling notes.',
       generation_config: { thinking_level: 'low' },
       store: false,
       response_format: {
@@ -343,7 +343,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Katha & Loom server listening on http://localhost:${PORT}`);
+    console.log(`KARUJA SAREE EMPORIUM server listening on http://localhost:${PORT}`);
   });
 }
 

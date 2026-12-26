@@ -178,7 +178,7 @@ export function getWeaverProvenance(origin: string): WeaverProvenance {
     artisanBio:
       'This piece is woven and finished by our verified regional partner guild, preserving heirloom threadwork while maintaining fair loom-gate compensation and small-batch quality.',
     clusterLore:
-      'Each partner cluster in the Katha & Loom archive brings distinct regional tensioning, border geometry, and finishing traditions shaped by local climate and cultural ceremonies passed across generations.',
+      'Each partner cluster in the KARUJA SAREE EMPORIUM archive brings distinct regional tensioning, border geometry, and finishing traditions shaped by local climate and cultural ceremonies passed across generations.',
     provenanceNote:
       'Direct-cluster sourcing documentation and care instructions are enclosed with every dispatched sari.',
     primaryHex: '#7A232E',

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { AppView } from '../types';
+import { BrandLogo } from './BrandMark';
 
 export type AdminTab = 'orders' | 'catalog';
 export type BuyerTab = 'orders' | 'wishlist' | 'account';
@@ -181,13 +182,21 @@ export function Navbar({
       {/* Top App Bar: Compact 48px on mobile, full 64px 3-zone header on desktop */}
       <header className="sticky top-0 z-40 pt-safe bg-[#FAF9F7]/95 backdrop-blur-md border-b border-[#1F1D1B]/10">
         <div className="max-w-7xl mx-auto px-4 md:px-6 h-12 md:h-16 flex items-center justify-between gap-4 md:gap-8">
-          {/* Zone 1: Single text element wordmark */}
+          {/* Zone 1: Brand logo & wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('collection')}
-            className="font-serif text-xl md:text-2xl font-semibold tracking-tight text-[#1F1D1B] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7A232E]"
+            className="inline-flex items-center gap-2 md:gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7A232E]"
           >
-            Katha &amp; Loom
+            <BrandLogo size="sm" />
+            <span className="flex flex-col leading-none">
+              <span className="font-serif text-[16px] md:text-[19px] font-bold tracking-[0.06em] text-[#1F1D1B]">
+                KARUJA
+              </span>
+              <span className="text-[8px] md:text-[9px] font-medium tracking-[0.14em] text-[#6B655E] mt-0.5">
+                SAREE EMPORIUM
+              </span>
+            </span>
           </button>
 
           {/* Zone 2: Desktop 5 clean single-line text links */}

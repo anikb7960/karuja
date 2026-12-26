@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { Heart, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
+import { BRAND_NAME, BrandLogo } from './components/BrandMark';
 import { BuyerOrdersPane } from './components/BuyerOrdersPane';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { LoginPage } from './components/LoginPage';
@@ -1092,7 +1093,7 @@ export default function App() {
                     alt="Woman draped in a deep garnet crimson and antique gold Banarasi silk sari inside a sunlit sandstone courtyard"
                     colorHex="#631D28"
                     accentHex="#D1A95A"
-                    label="Katha & Loom Editorial"
+                    label={BRAND_NAME}
                     className="w-full h-full object-cover object-[center_20%]"
                   />
                 </div>
@@ -1257,9 +1258,14 @@ export default function App() {
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-[#1F1D1B]/10 bg-[#FAF9F7] py-12">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-xs text-[#6B655E]">
-          <div>
-            <p className="font-serif text-xl text-[#1F1D1B] mb-1">Katha &amp; Loom</p>
-            <p>© {new Date().getFullYear()} Katha &amp; Loom · 12 Kala Ghoda Fort, Mumbai</p>
+          <div className="flex items-center gap-3">
+            <BrandLogo size="md" />
+            <div>
+              <p className="font-serif text-lg font-bold tracking-[0.05em] text-[#1F1D1B] leading-tight">
+                {BRAND_NAME}
+              </p>
+              <p className="mt-0.5">© {new Date().getFullYear()} {BRAND_NAME}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-6">
             <button

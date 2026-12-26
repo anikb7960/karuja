@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, ShieldCheck, User } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { BRAND_NAME, BrandLogo } from './BrandMark';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 export type LoginRole = 'customer' | 'admin';
@@ -108,14 +109,12 @@ export function LoginPage({
   return (
     <section className="max-w-md mx-auto px-4 md:px-6 py-12 md:py-20">
       <div className="text-center mb-7">
-        <div className="w-12 h-12 mx-auto mb-5 bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center text-[#7A232E]">
-          {role === 'customer' ? (
-            <User className="w-5 h-5" aria-hidden="true" />
-          ) : (
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-          )}
+        <div className="flex justify-center mb-1.5">
+          <BrandLogo size="lg" />
         </div>
-        <p className="text-xs text-[#6B655E] mb-2">Katha &amp; Loom Account</p>
+        <p className="text-[11px] font-medium tracking-[0.14em] text-[#6B655E] mb-2">
+          {BRAND_NAME}
+        </p>
         <h1 className="font-serif text-4xl font-semibold text-[#1F1D1B] mb-2.5">
           {role === 'customer'
             ? 'Customer Sign In'
