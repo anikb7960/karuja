@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
   Check,
   Edit3,
+  Loader2,
   LogOut,
   Plus,
   Printer,
   Trash2,
   Truck,
+  Upload,
   X,
 } from 'lucide-react';
 import { BrandLogo, BRAND_NAME } from './BrandMark';
@@ -66,7 +68,7 @@ const EMPTY_SARI_FORM = {
   colorName: 'Deep Garnet',
   colorHex: '#7A232E',
   accentHex: '#C79F56',
-  imageUrl: STUDIO_IMAGE_PRESETS[0].url,
+  imageUrl: '',
   description: '',
   weaversOrigin: 'Varanasi, Uttar Pradesh',
   blouseIncluded: true,
@@ -99,6 +101,51 @@ function BarcodeSvg({ value }: { value: string }) {
       })}
     </svg>
   );
+}
+
+const ACCEPTED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_CLIENT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB before compression
+
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Could not read the selected image file.'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error('The selected file is not a valid image.'));
+      img.onload = () => {
+        const maxW = 1000;
+        const maxH = 1333;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        const ratio = Math.min(1, maxW / width, maxH / height);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Unable to process image in this browser.'));
+          return;
+        }
+        // White backdrop so transparent PNGs stay clean when saved as JPEG
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const outputMime = file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+        resolve(canvas.toDataURL(outputMime, 0.85));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export function AdminDashboard({
@@ -141,6 +188,10 @@ export function AdminDashboard({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formState, setFormState] = useState(EMPTY_SARI_FORM);
   const [savingSari, setSavingSari] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Print label modal state
   const [labelOrder, setLabelOrder] = useState<Order | null>(null);
@@ -161,6 +212,7 @@ export function AdminDashboard({
         sku: `KL-NEW-${String(saris.length + 1).padStart(2, '0')}`,
       });
       setErrorMessage(null);
+      setUploadError(null);
       setFormOpen(true);
       onClearAddSariRequest?.();
     }
@@ -198,6 +250,7 @@ export function AdminDashboard({
       sku: `KL-NEW-${String(saris.length + 1).padStart(2, '0')}`,
     });
     setErrorMessage(null);
+    setUploadError(null);
     setFormOpen(true);
   };
 
@@ -225,7 +278,52 @@ export function AdminDashboard({
       active: sari.active,
     });
     setErrorMessage(null);
+    setUploadError(null);
     setFormOpen(true);
+  };
+
+  const handlePhotoFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadError(null);
+    if (!ACCEPTED_UPLOAD_TYPES.has(file.type)) {
+      setUploadError('Please upload a JPEG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > MAX_CLIENT_FILE_BYTES) {
+      setUploadError('Image is too large. Please pick a photo under 10 MB.');
+      return;
+    }
+    setUploadingImage(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      const resp = await fetch('/api/admin/upload-image', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminSession.token}`,
+        },
+        body: JSON.stringify({ dataUrl }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!resp.ok || !payload.url) {
+        throw new Error(payload.error || 'Could not upload photo. Please try again.');
+      }
+      setFormState((prev) => ({ ...prev, imageUrl: payload.url || '' }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unable to upload photo.');
+    } finally {
+      setUploadingImage(false);
+      if (photoInputRef.current) {
+        photoInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handlePhotoDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingImage(false);
+    const file = e.dataTransfer.files?.[0];
+    void handlePhotoFile(file);
   };
 
   const handleSariSubmit = async (e: FormEvent) => {
@@ -899,34 +997,153 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-medium text-[#1F1D1B] mb-1">Studio Photograph</label>
-                <div className="grid grid-cols-5 gap-2 mb-2">
-                  {STUDIO_IMAGE_PRESETS.map((preset) => (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-medium text-[#1F1D1B]">Studio Photograph</label>
+                  {formState.imageUrl && !uploadingImage && (
                     <button
-                      key={preset.url}
                       type="button"
-                      onClick={() => setFormState({ ...formState, imageUrl: preset.url })}
-                      className={`p-0.5 border cursor-pointer ${
-                        formState.imageUrl === preset.url
-                          ? 'border-[#7A232E]'
-                          : 'border-[#1F1D1B]/10'
-                      }`}
-                      title={preset.label}
+                      onClick={() => {
+                        setFormState((prev) => ({ ...prev, imageUrl: '' }));
+                        setUploadError(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A232E] hover:underline cursor-pointer"
                     >
-                      <div className="aspect-[3/4] overflow-hidden">
-                        <SariImage src={preset.url} alt={preset.label} />
-                      </div>
+                      <X className="w-3 h-3" aria-hidden="true" />
+                      Remove photo
                     </button>
-                  ))}
+                  )}
                 </div>
+
+                {/* Hidden file input triggered by clicking the image preview or upload area */}
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => void handlePhotoFile(e.target.files?.[0])}
+                />
+
+                {/* Click-to-Upload / Click-over-Image-to-Replace Dropzone */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (!uploadingImage) photoInputRef.current?.click();
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !uploadingImage) {
+                      e.preventDefault();
+                      photoInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingImage(true);
+                  }}
+                  onDragLeave={() => setIsDraggingImage(false)}
+                  onDrop={handlePhotoDrop}
+                  aria-label={
+                    formState.imageUrl
+                      ? 'Click to replace studio photograph'
+                      : 'Click to upload studio photograph'
+                  }
+                  className={`relative w-full overflow-hidden border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E] ${
+                    isDraggingImage
+                      ? 'border-[#7A232E] bg-[#7A232E]/5'
+                      : formState.imageUrl
+                        ? 'border-[#1F1D1B]/20 bg-[#F3F1ED]'
+                        : 'border-dashed border-[#1F1D1B]/30 bg-white hover:border-[#7A232E] hover:bg-[#FAF9F7]'
+                  }`}
+                >
+                  {formState.imageUrl ? (
+                    <div className="group relative flex items-center justify-center h-56 sm:h-64 bg-[#F3F1ED]">
+                      <SariImage
+                        src={formState.imageUrl}
+                        alt={formState.name || 'Uploaded sari photograph'}
+                        colorHex={formState.colorHex}
+                        accentHex={formState.accentHex}
+                        label={formState.name || 'Preview'}
+                        className="w-full h-full object-contain"
+                      />
+                      <div className="absolute inset-0 bg-[#1F1D1B]/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 text-white">
+                        <Upload className="w-5 h-5" aria-hidden="true" />
+                        <span className="text-xs font-medium">Click photo to upload another</span>
+                      </div>
+                      <span className="sm:hidden absolute bottom-2 right-2 bg-[#1F1D1B]/80 text-white text-[10px] font-medium px-2.5 py-1 inline-flex items-center gap-1">
+                        <Upload className="w-3 h-3" aria-hidden="true" />
+                        Tap to replace
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="h-44 sm:h-48 px-6 flex flex-col items-center justify-center text-center gap-2">
+                      <div className="w-11 h-11 rounded-full bg-[#F3F1ED] border border-[#1F1D1B]/10 flex items-center justify-center text-[#7A232E]">
+                        <Upload className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-[#1F1D1B]">
+                          Click to upload sari photograph
+                        </p>
+                        <p className="text-[11px] text-[#6B655E] mt-0.5">
+                          Drag &amp; drop or browse · JPEG, PNG, or WebP (auto-optimized)
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {uploadingImage && (
+                    <div className="absolute inset-0 bg-[#FAF9F7]/85 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 text-[#1F1D1B]">
+                      <Loader2 className="w-5 h-5 animate-spin text-[#7A232E]" aria-hidden="true" />
+                      <span className="text-xs font-medium">Uploading photograph…</span>
+                    </div>
+                  )}
+                </div>
+
+                {uploadError && (
+                  <p className="text-[11px] text-[#7A232E]" role="alert">
+                    {uploadError}
+                  </p>
+                )}
+
                 <input
                   maxLength={500}
                   value={formState.imageUrl}
-                  onChange={(e) => setFormState({ ...formState, imageUrl: e.target.value })}
+                  onChange={(e) => {
+                    setUploadError(null);
+                    setFormState({ ...formState, imageUrl: e.target.value });
+                  }}
                   placeholder="Or paste custom image URL"
                   className="w-full px-3 py-2 bg-white border border-[#1F1D1B]/20 text-xs font-mono"
                 />
+
+                {/* Optional studio sample thumbnails (none selected by default) */}
+                <div>
+                  <p className="text-[11px] text-[#6B655E] mb-1.5">
+                    Or pick an optional studio sample (click main image above to upload your own)
+                  </p>
+                  <div className="grid grid-cols-5 gap-2">
+                    {STUDIO_IMAGE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => {
+                          setUploadError(null);
+                          setFormState({ ...formState, imageUrl: preset.url });
+                        }}
+                        className={`p-0.5 border cursor-pointer transition-colors ${
+                          formState.imageUrl === preset.url
+                            ? 'border-[#7A232E]'
+                            : 'border-[#1F1D1B]/10 hover:border-[#1F1D1B]/35'
+                        }`}
+                        title={`Use ${preset.label}`}
+                      >
+                        <div className="aspect-[3/4] overflow-hidden bg-[#F3F1ED]">
+                          <SariImage src={preset.url} alt={preset.label} />
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -975,10 +1192,16 @@ export function AdminDashboard({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingSari}
+                  disabled={savingSari || uploadingImage}
                   className="px-6 py-2.5 bg-[#7A232E] text-white font-medium hover:bg-[#5E1A23] disabled:bg-[#B8B1A8] cursor-pointer"
                 >
-                  {savingSari ? 'Saving…' : editingId ? 'Save Changes' : 'Publish Sari'}
+                  {uploadingImage
+                    ? 'Uploading Photo…'
+                    : savingSari
+                      ? 'Saving…'
+                      : editingId
+                        ? 'Save Changes'
+                        : 'Publish Sari'}
                 </button>
               </div>
             </form>

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import crypto from 'crypto';
 import express, { type Request } from 'express';
+import fs from 'fs';
 import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -11,7 +12,20 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '4mb' }));
+
+const UPLOADS_DIR = path.resolve(__dirname, 'uploads');
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+app.use(
+  '/uploads',
+  express.static(UPLOADS_DIR, {
+    maxAge: '30d',
+    immutable: true,
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+  })
+);
 
 // ---------------------------------------------------------------------------
 // Server-side Admin Authentication (Username + Password only)
@@ -248,6 +262,73 @@ app.post('/api/admin/auth/logout', (req, res) => {
     adminSessions.delete(token);
   }
   res.json({ ok: true });
+});
+
+// Admin sari photograph upload (authenticated, MIME + magic-byte validated)
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+};
+
+function hasValidImageSignature(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 12) return false;
+  if (mimeType === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimeType === 'image/png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+  if (mimeType === 'image/webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
+app.post('/api/admin/upload-image', (req, res) => {
+  if (!getActiveAdminSession(req)) {
+    res.status(401).json({ error: 'Admin sign-in is required to upload photographs.' });
+    return;
+  }
+
+  const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    res.status(400).json({ error: 'Only JPEG, PNG, or WebP images are supported.' });
+    return;
+  }
+
+  const mimeType = match[1];
+  const ext = ALLOWED_IMAGE_TYPES[mimeType];
+  const buffer = Buffer.from(match[2], 'base64');
+
+  if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+    res.status(413).json({ error: 'Uploaded image must be under 2 MB.' });
+    return;
+  }
+
+  if (!hasValidImageSignature(buffer, mimeType)) {
+    res.status(400).json({ error: 'Invalid image file content. Please upload a valid photo.' });
+    return;
+  }
+
+  try {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    const filename = `${crypto.randomUUID()}${ext}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+    res.status(201).json({ url: `/uploads/${filename}` });
+  } catch {
+    res.status(500).json({ error: 'Unable to save uploaded image. Please try again.' });
+  }
 });
 
 // Real-time Indian PIN Code verification via India Post API

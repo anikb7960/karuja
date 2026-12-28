@@ -21,6 +21,7 @@ import { LoginPage } from './components/LoginPage';
 import { Navbar, type AdminTab, type BuyerTab } from './components/Navbar';
 import { ReviewsSection } from './components/ReviewsSection';
 import { SariImage } from './components/SariImage';
+import { SizeAndBlouseGuideModal } from './components/SizeAndBlouseGuideModal';
 import { VirtualTryOnStudio } from './components/VirtualTryOnStudio';
 import { WeaverProvenanceModal } from './components/WeaverProvenanceModal';
 import { useAuth } from './context/AuthContext';
@@ -99,6 +100,7 @@ export default function App() {
     sariName?: string;
     showSwitcher?: boolean;
   } | null>(null);
+  const [sizeGuideSari, setSizeGuideSari] = useState<Sari | null>(null);
   const [tryOnSariId, setTryOnSariId] = useState<string | undefined>(undefined);
   const [reviewSariId, setReviewSariId] = useState<string | undefined>(undefined);
   const [adminTab, setAdminTab] = useState<AdminTab>('orders');
@@ -1342,6 +1344,7 @@ export default function App() {
             onViewProvenance={(origin, sariName) =>
               setProvenanceTarget({ origin, sariName, showSwitcher: false })
             }
+            onOpenSizeGuide={(sari) => setSizeGuideSari(sari)}
             onBackToCollection={() => handleNavigate('collection')}
           />
         )}
@@ -1464,6 +1467,12 @@ export default function App() {
             : undefined
         }
         onClose={() => setProvenanceTarget(null)}
+      />
+
+      <SizeAndBlouseGuideModal
+        open={Boolean(sizeGuideSari)}
+        sari={sizeGuideSari}
+        onClose={() => setSizeGuideSari(null)}
       />
 
       <CartCheckoutDrawer

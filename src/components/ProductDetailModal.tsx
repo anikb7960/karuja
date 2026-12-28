@@ -1,6 +1,8 @@
-import { Camera, Heart, X } from 'lucide-react';
+import { useState } from 'react';
+import { Camera, Heart, Ruler, X } from 'lucide-react';
 import { formatINR, type Sari } from '../types';
 import { SariImage } from './SariImage';
+import { SizeAndBlouseGuideModal } from './SizeAndBlouseGuideModal';
 
 interface ProductDetailModalProps {
   sari: Sari | null;
@@ -10,6 +12,7 @@ interface ProductDetailModalProps {
   onToggleWishlist: (sari: Sari) => void;
   onTryOn: (sari: Sari) => void;
   onViewProvenance: (origin: string, sariName: string) => void;
+  onOpenSizeGuide?: (sari: Sari) => void;
 }
 
 export function ProductDetailModal({
@@ -20,10 +23,20 @@ export function ProductDetailModal({
   onToggleWishlist,
   onTryOn,
   onViewProvenance,
+  onOpenSizeGuide,
 }: ProductDetailModalProps) {
+  const [localSizeGuideOpen, setLocalSizeGuideOpen] = useState(false);
+
   if (!sari) return null;
 
   const inStock = sari.stock > 0;
+  const handleOpenSizeGuide = () => {
+    if (onOpenSizeGuide) {
+      onOpenSizeGuide(sari);
+    } else {
+      setLocalSizeGuideOpen(true);
+    }
+  };
 
   return (
     <div
@@ -127,8 +140,18 @@ export function ProductDetailModal({
                 </div>
                 <div>
                   <dt className="text-[#6B655E] mb-0.5">Blouse Piece</dt>
-                  <dd className="text-[#1F1D1B] font-medium">
-                    {sari.blouseIncluded ? 'Included (unstitched)' : 'Sari drape only'}
+                  <dd className="space-y-1">
+                    <span className="block text-[#1F1D1B] font-medium">
+                      {sari.blouseIncluded ? 'Included (unstitched)' : 'Sari drape only'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleOpenSizeGuide}
+                      className="inline-flex items-center gap-1 text-[#7A232E] font-medium underline underline-offset-4 decoration-[#7A232E]/45 hover:decoration-[#7A232E] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+                    >
+                      <Ruler className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      Size &amp; blouse guide
+                    </button>
                   </dd>
                 </div>
                 <div className="col-span-2">
@@ -224,6 +247,14 @@ export function ProductDetailModal({
           </button>
         </div>
       </div>
+
+      {!onOpenSizeGuide && (
+        <SizeAndBlouseGuideModal
+          open={localSizeGuideOpen}
+          sari={sari}
+          onClose={() => setLocalSizeGuideOpen(false)}
+        />
+      )}
     </div>
   );
 }

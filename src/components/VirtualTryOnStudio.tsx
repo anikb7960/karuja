@@ -6,6 +6,7 @@ import {
   Download,
   Heart,
   RotateCcw,
+  Ruler,
   ShoppingBag,
   Upload,
   VideoOff,
@@ -27,6 +28,7 @@ interface VirtualTryOnStudioProps {
   onBuyNow: (sari: Sari) => void;
   onToggleWishlist: (sari: Sari) => void;
   onViewProvenance: (origin: string, sariName: string) => void;
+  onOpenSizeGuide: (sari: Sari) => void;
   onBackToCollection?: () => void;
 }
 
@@ -224,6 +226,7 @@ export function VirtualTryOnStudio({
   onBuyNow,
   onToggleWishlist,
   onViewProvenance,
+  onOpenSizeGuide,
   onBackToCollection,
 }: VirtualTryOnStudioProps) {
   const [selectedId, setSelectedId] = useState(initialSariId || saris[0]?.id || '');
@@ -728,8 +731,18 @@ export function VirtualTryOnStudio({
               </div>
               <div>
                 <dt className="text-[#6B655E] mb-0.5">Blouse Piece</dt>
-                <dd className="text-[#1F1D1B] font-medium">
-                  {selectedSari.blouseIncluded ? 'Included (unstitched)' : 'Sari drape only'}
+                <dd className="space-y-1">
+                  <span className="block text-[#1F1D1B] font-medium">
+                    {selectedSari.blouseIncluded ? 'Included (unstitched)' : 'Sari drape only'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSizeGuide(selectedSari)}
+                    className="inline-flex items-center gap-1 text-[#7A232E] font-medium underline underline-offset-4 decoration-[#7A232E]/45 hover:decoration-[#7A232E] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+                  >
+                    <Ruler className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    Size &amp; blouse guide
+                  </button>
                 </dd>
               </div>
               <div className="col-span-2">
@@ -860,9 +873,19 @@ export function VirtualTryOnStudio({
 
           {/* Blouse Shade */}
           <div className="border-t border-[#1F1D1B]/10 pt-6">
-            <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B] mb-3">
-              3. Blouse Pairing
-            </h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h2 className="font-serif text-2xl font-semibold text-[#1F1D1B]">
+                3. Blouse Pairing
+              </h2>
+              <button
+                type="button"
+                onClick={() => onOpenSizeGuide(selectedSari)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A232E] underline underline-offset-4 decoration-[#7A232E]/45 hover:decoration-[#7A232E] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A232E]"
+              >
+                <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Size &amp; Fitting Guide
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2.5">
               {BLOUSE_SWATCHES.map((swatch) => {
                 const active = blouseHex === swatch.hex;

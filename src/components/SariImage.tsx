@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface SariImageProps {
   src: string;
@@ -18,6 +18,10 @@ export function SariImage({
   className = 'w-full h-full object-cover object-top',
 }: SariImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (
